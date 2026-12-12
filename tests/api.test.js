@@ -663,7 +663,7 @@ test('GET /api/warm opens the database and answers 200, uncached, without starti
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
-test('with REDIRECT_TO set, page requests get a 302 to the same path there, and /api is left alone', async () => {
+test('with REDIRECT_TO set, page requests get a 301 to the same path there, and /api is left alone', async () => {
   const get = url => fetch(base + url, { redirect: 'manual' });
   assert.equal((await get('/')).status, 200, 'redirects with REDIRECT_TO unset');
 
@@ -671,10 +671,10 @@ test('with REDIRECT_TO set, page requests get a 302 to the same path there, and 
   try {
     for (const url of ['/', '/css/styles.css', '/some/page?x=1']) {
       const res = await get(url);
-      assert.equal(res.status, 302, url);
+      assert.equal(res.status, 301, url);
       assert.equal(res.headers.get('location'), 'https://new.example.com' + url, url);
     }
-    assert.equal((await fetch(base + '/', { method: 'HEAD', redirect: 'manual' })).status, 302);
+    assert.equal((await fetch(base + '/', { method: 'HEAD', redirect: 'manual' })).status, 301);
     assert.equal((await get('/api/health')).status, 200);
     assert.equal((await get('/api/listings')).status, 200);
     assert.equal((await get('/api/no-such-thing')).status, 404);

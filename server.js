@@ -17,13 +17,14 @@ app.use(morgan('dev'));
 app.use(securityHeaders);
 
 // Once the app has moved, the old host sets REDIRECT_TO to the new address,
-// and every page request is sent there, path and all. /api stays, so the old
+// and every page request is sent there, path and all, with a permanent 301 so
+// search engines move the old address's standing to the new one. /api stays, so the old
 // host's health check and tabs already open keep working. Never set on Vercel.
 app.use((req, res, next) => {
   const target = process.env.REDIRECT_TO;
   if (!target || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
   if (req.path === '/api' || req.path.startsWith('/api/')) return next();
-  res.redirect(302, target.replace(/\/+$/, '') + req.originalUrl);
+  res.redirect(301, target.replace(/\/+$/, '') + req.originalUrl);
 });
 
 // JSON only (body-parser underneath): the front end sends nothing else, apart
