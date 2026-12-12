@@ -13,12 +13,12 @@ BarGain was rebuilt from a 2016 Express/EJS/MongoDB app into a modern single-pag
 - Node 6.6.0, deployed on Heroku
 
 ### After
-- **Frontend**: Vanilla HTML/CSS/JS SPA with hash-based routing, served as static files by Express
+- **Frontend**: Vanilla HTML/CSS/JS SPA with hash-based routing, served as static files (Vercel's CDN in production, Express locally)
 - **Backend**: Express 4 JSON REST API (`/api/*` endpoints)
 - **Database**: MongoDB via MongoDB Atlas (free tier) with the native driver 7, connection pooling; an in-memory stand-in when no database is set or reachable
 - **Maps**: Leaflet + OpenStreetMap tiles, in their own colours (no API key needed)
 - **Geolocation**: Browser-native `navigator.geolocation` (replaced server-side Google API)
-- **Deployment**: Render Web Service (auto-deploy on push to master)
+- **Deployment**: Vercel, the pages on its CDN and the Express app as one function (auto-deploy on push to master); moved from Render in December 2026
 
 ## Design System
 
@@ -129,6 +129,7 @@ Kept session-based auth instead of switching to JWT because:
 | Method   | Path                    | Auth | Description              |
 |----------|-------------------------|------|--------------------------|
 | `GET`    | `/api/health`           | No   | 200 once the server is up, no database call (Render's health check) |
+| `GET`    | `/api/warm`             | No   | Opens the database connection and pings it; alextong.me calls it before a visitor clicks through |
 | `GET`    | `/api/me`               | Yes  | Current user             |
 | `POST`   | `/api/auth/login`       | No   | Log in                   |
 | `POST`   | `/api/auth/signup`      | No   | Create account           |
@@ -155,8 +156,9 @@ Kept session-based auth instead of switching to JWT because:
 
 ## Deployment
 
-- **Provider**: Render (Web Service, free tier)
-- **Config**: `render.yaml` blueprint
+- **Provider**: Vercel (Hobby). `public/` is served from the CDN; `api/index.js` exports the Express app as one function, and `vercel.json` rewrites `/api/*` and `/uploads/*` to it and sets the security headers on the static files
 - **Auto-deploy**: On push to `master` branch
-- **Database**: MongoDB Atlas (free M0 cluster)
-- **Environment Variables**: `MONGODB_URI`, `SESSION_SECRET`, `DB_NAME`
+- **Database**: MongoDB Atlas (free M0 cluster), holding the data, the sessions and visitors' photos. Vercel runs the function as several short-lived copies with read-only disks, so nothing can live in the server's memory or on its disk
+- **Photo size**: Vercel refuses a request body over 4.5 MB, so the server takes photos up to 800 kB each and the browser shrinks larger ones first
+- **Environment Variables** (Production only): `MONGODB_URI`, `SESSION_SECRET`, `DB_NAME`, `NODE_ENV=production`. Preview builds get none and run on the in-memory store
+- **Render**: the old service stays up with `REDIRECT_TO` set, which sends every page request to the new address (`render.yaml`)

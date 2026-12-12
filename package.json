@@ -11,7 +11,7 @@
   "author": "Alex Tong",
   "license": "MIT",
   "engines": {
-    "node": ">=20.19.0"
+    "node": "24.x"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -4,10 +4,9 @@ const bcrypt = require('bcryptjs');
 const { ObjectId } = require('mongodb');
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
 const { getDB } = require('../lib/dbConnect');
 const { ensureDemoData } = require('../lib/seed');
-const { UPLOADS_DIR, visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } = require('../lib/sandbox');
+const { visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } = require('../lib/sandbox');
 const messages = require('../lib/messages');
 const { toPoint, withLocation } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
@@ -15,22 +14,22 @@ const { rateLimit } = require('../lib/rateLimit');
 const SALT_ROUNDS = 10;
 
 // --- File Upload ---
-if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, UPLOADS_DIR),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    cb(null, Date.now() + '-' + Math.round(Math.random() * 1e6) + ext);
-  },
-});
+// Photos are kept in the database, in the `photos` collection, not on disk:
+// on Vercel the disk is read-only and every copy of the app has its own.
+// Multer holds each one in memory until the listing is checked and saved.
+// Vercel turns away a request body over 4.5 MB, so five photos at the most
+// must fit under it: the browser shrinks large photos before sending.
 const MAX_IMAGES = 5;
+const MAX_PHOTO_BYTES = 800 * 1024;
+// About 240 MB of a free Atlas cluster's 512 MB. Sandboxes older than a day
+// are deleted with their photos, which frees the space again.
+const MAX_STORED_PHOTOS = 300;
 const IMAGE_EXTENSIONS = /^\.(jpe?g|png|gif|webp)$/;
 const IMAGE_TYPES = /^image\/(jpeg|png|gif|webp)$/;
 const NOT_AN_IMAGE = 'Only image files are allowed';
 const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES },
   fileFilter: (req, file, cb) => {
     if (IMAGE_EXTENSIONS.test(path.extname(file.originalname).toLowerCase()) && IMAGE_TYPES.test(file.mimetype)) {
       cb(null, true);
@@ -53,37 +52,21 @@ function looksLikeImage(bytes) {
     || (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP');
 }
 
-async function isImageFile(filePath) {
-  const handle = await fs.promises.open(filePath, 'r');
-  try {
-    const { buffer, bytesRead } = await handle.read(Buffer.alloc(12), 0, 12, 0);
-    return looksLikeImage(buffer.subarray(0, bytesRead));
-  } finally {
-    await handle.close();
-  }
-}
-
-// A file that cannot be read counts as not an image.
-async function allImages(files) {
-  for (const file of files || []) {
-    if (!(await isImageFile(file.path).catch(() => false))) return false;
-  }
-  return true;
-}
+const allImages = files => (files || []).every(file => looksLikeImage(file.buffer));
 
 const UPLOAD_ERRORS = {
-  LIMIT_FILE_SIZE: 'Each photo must be 5 MB or smaller',
+  LIMIT_FILE_SIZE: 'Each photo must be 800 kB or smaller',
   LIMIT_FILE_COUNT: 'Up to 5 photos per listing',
   LIMIT_UNEXPECTED_FILE: 'Up to 5 photos per listing, sent as "images"',
 };
 
 // Run the upload, and answer 400 when a file is turned away (wrong type, not
 // an image inside, too big, too many) instead of letting it fall through as a 500.
+// Nothing is stored yet, so a refused upload leaves nothing behind.
 function uploadImages(req, res, next) {
-  upload.array('images', MAX_IMAGES)(req, res, async (err) => {
+  upload.array('images', MAX_IMAGES)(req, res, (err) => {
     if (!err) {
-      if (await allImages(req.files)) return next();
-      await removeUploads(req.files);
+      if (allImages(req.files)) return next();
       return res.status(400).json({ error: NOT_AN_IMAGE });
     }
     if (err.rejectedUpload) return res.status(400).json({ error: err.message });
@@ -94,11 +77,19 @@ function uploadImages(req, res, next) {
   });
 }
 
-// Delete photos that were saved for a listing that was then refused.
-async function removeUploads(files) {
-  for (const file of files || []) {
-    await fs.promises.rm(file.path, { force: true }).catch(() => {});
+// Store a listing's photos, one `photos` row each, and return their addresses.
+async function savePhotos(db, files, sandbox) {
+  const images = [];
+  for (const file of files) {
+    const { insertedId } = await db.collection('photos').insertOne({
+      sandbox,
+      type: file.mimetype,
+      data: file.buffer,
+      createdAt: new Date(),
+    });
+    images.push('/uploads/' + insertedId);
   }
+  return images;
 }
 
 // --- Listing fields ---
@@ -255,11 +246,24 @@ async function signIn(req, user) {
 // =====================
 
 // Answers as soon as the server is up, with no database call: Render's health
-// check uses it, and alextong.me's /work card calls it to wake the server
-// before a visitor clicks through.
+// check uses it.
 router.get('/health', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ ok: true });
+});
+
+// Opens the database connection (and builds the seed on an empty database),
+// then pings it. alextong.me's /work card calls it before a visitor clicks
+// through, so on Vercel both the function and its connection are ready.
+router.get('/warm', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const db = await getDB();
+    if (typeof db.command === 'function') await db.command({ ping: 1 });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(503).json({ ok: false });
+  }
 });
 
 // =====================
@@ -434,17 +438,22 @@ router.get('/listings/:id', async (req, res) => {
 });
 
 router.post('/listings', authenticate, uploadImages, async (req, res) => {
+  let db;
+  let images = [];
   try {
     let { fields, error } = readListingFields(req.body);
     if (!error && (fields.title === undefined || fields.price === undefined)) {
       error = 'Title and price required';
     }
-    if (error) {
-      await removeUploads(req.files);
-      return res.status(400).json({ error });
+    if (error) return res.status(400).json({ error });
+    const files = req.files || [];
+    db = await getDB();
+    if (files.length && (await db.collection('photos').countDocuments({})) + files.length > MAX_STORED_PHOTOS) {
+      return res.status(503).json({
+        error: 'The demo has no room for more photos right now. Post without photos, or try again tomorrow.',
+      });
     }
-    const images = (req.files || []).map(f => '/uploads/' + f.filename);
-    const db = await getDB();
+    images = await savePhotos(db, files, req.user.sandbox);
     const result = await db.collection('listings').insertOne(withLocation({
       sellerId: String(req.session.userId),
       username: req.user.username,
@@ -464,7 +473,8 @@ router.post('/listings', authenticate, uploadImages, async (req, res) => {
     }));
     res.status(201).json({ _id: result.insertedId });
   } catch (err) {
-    await removeUploads(req.files);
+    // The photos were stored but the listing was not: take them out again.
+    if (images.length) await removeListingPhotos(db, { images }).catch(() => {});
     res.status(500).json({ error: 'Could not create listing' });
   }
 });
@@ -507,7 +517,7 @@ router.delete('/listings/:id', authenticate, async (req, res) => {
     }
     await db.collection('listings').deleteOne({ _id: listing._id });
     // Its photos go with it: sandbox expiry only finds the photos of listings that still exist.
-    await removeListingPhotos(listing);
+    await removeListingPhotos(db, listing);
     res.status(204).end();
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
