@@ -977,7 +977,48 @@ function listingDetailPage(params) {
 }
 
 var MAX_PHOTOS = 5;
-var DROPZONE_HINT = 'Drag them here or click to choose. Up to 5 images, 5 MB each.';
+var DROPZONE_HINT = 'Drag them here or click to choose. Up to 5 images. Large photos are shrunk before upload.';
+// The server takes photos up to 800 kB, so five fit under the 4.5 MB request
+// limit of the host. A larger photo is redrawn as a JPEG, 1600 px on its long
+// side, before upload.
+var MAX_PHOTO_BYTES = 800 * 1024;
+var MAX_PHOTO_SIDE = 1600;
+
+function loadImage(file) {
+  return new Promise(function(resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('Could not read the photo')); };
+    img.src = url;
+  });
+}
+
+// Resolves to the photo to send: the file itself when it is small enough, or
+// it cannot be redrawn (the server's limit then answers), else a smaller JPEG.
+async function shrinkPhoto(file) {
+  if (file.size <= MAX_PHOTO_BYTES) return file;
+  try {
+    var img = await loadImage(file);
+    var scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // a transparent PNG gets white behind it, not black
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    var toJpeg = function(quality) {
+      return new Promise(function(resolve) { canvas.toBlob(resolve, 'image/jpeg', quality); });
+    };
+    var blob = await toJpeg(0.85);
+    if (blob && blob.size > MAX_PHOTO_BYTES) blob = await toJpeg(0.7);
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch (err) {
+    return file;
+  }
+}
 var PIN_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>';
 
 var sellPage = requireAuth(function() {
@@ -1082,7 +1123,8 @@ var sellPage = requireAuth(function() {
           fd.append('category', this.category.value);
           fd.append('latitude', this.latitude.value);
           fd.append('longitude', this.longitude.value);
-          Array.from(fileInput.files).forEach(function(f) { fd.append('images', f); });
+          var photos = await Promise.all(Array.from(fileInput.files).map(shrinkPhoto));
+          photos.forEach(function(f) { fd.append('images', f); });
           await API.createListing(fd);
           showToast('Listing published!');
           router.navigate('/browse');

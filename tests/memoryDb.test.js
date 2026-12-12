@@ -69,6 +69,26 @@ test('updateOne applies $set and reports when nothing matched', async () => {
   });
 });
 
+test('updateOne with upsert inserts the filter\'s fields plus the update, once', async () => {
+  const col = new MemoryDb().collection('sessions');
+
+  const first = await col.updateOne({ _id: 'abc' }, { $set: { session: '{}', n: 1 } }, { upsert: true });
+  assert.equal(first.upsertedId, 'abc');
+  assert.deepEqual(await col.findOne({ _id: 'abc' }), { _id: 'abc', session: '{}', n: 1 });
+
+  const second = await col.updateOne({ _id: 'abc' }, { $set: { n: 2 } }, { upsert: true });
+  assert.deepEqual(second, { matchedCount: 1, modifiedCount: 1 });
+  assert.equal((await col.find({}).toArray()).length, 1);
+  assert.equal((await col.findOne({ _id: 'abc' })).n, 2);
+
+  // An operator in the filter is not copied into the new document.
+  await col.updateOne({ name: 'x', n: { $lt: 0 } }, { $set: { tag: 1 } }, { upsert: true });
+  const made = await col.findOne({ name: 'x' });
+  assert.equal(made.tag, 1);
+  assert.equal('n' in made, false);
+  assert.ok(made._id instanceof ObjectId);
+});
+
 test('$addToSet does not add a value twice and $pull removes it', async () => {
   const col = await listings([{ title: 'Lamp' }]);
 

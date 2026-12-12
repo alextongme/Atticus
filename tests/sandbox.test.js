@@ -16,6 +16,8 @@ test('expireSandboxes deletes sandboxes older than a day and keeps the rest', as
     { _id: old._id },
     { $set: { createdAt: new Date(Date.now() - SANDBOX_TTL - 1000) } }
   );
+  const photos = db.collection('photos');
+  await photos.insertMany([{ sandbox: old.sandbox }, { sandbox: fresh.sandbox }]);
 
   await expireSandboxes(db);
 
@@ -23,6 +25,8 @@ test('expireSandboxes deletes sandboxes older than a day and keeps the rest', as
   assert.equal(await db.collection('listings').countDocuments({ sandbox: old.sandbox }), 0);
   assert.equal(await db.collection('listings').countDocuments({ sandbox: fresh.sandbox }), 3);
   assert.equal(await db.collection('listings').countDocuments({ sandbox: null }), 3);
+  assert.equal(await photos.countDocuments({ sandbox: old.sandbox }), 0);
+  assert.equal(await photos.countDocuments({ sandbox: fresh.sandbox }), 1);
 });
 
 test('resetSharedDataOnce rebuilds the seed once, then leaves it alone', async () => {

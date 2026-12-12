@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { ObjectId } = require('mongodb');
 const app = require('../server');
-const { UPLOADS_DIR } = require('../lib/sandbox');
+const { getDB } = require('../lib/dbConnect');
 
 let server;
 let base;
@@ -27,7 +27,7 @@ after(async () => {
 });
 
 // A small client that keeps the session cookie between calls, like a browser.
-// Each client is a visitor at its own address, as Render's proxy reports it
+// Each client is a visitor at its own address, as the host's proxy reports it
 // in X-Forwarded-For, so the sign-in rate limit counts them apart.
 let clientCount = 0;
 function client() {
@@ -215,6 +215,31 @@ test('logout ends the session', async () => {
   assert.equal((await request('GET', '/api/me')).status, 401);
 });
 
+// The cookie holds the signed session id, s:<id>.<signature>, URL-encoded.
+const sessionId = request => decodeURIComponent(request.cookie().split('=')[1]).slice(2).split('.')[0];
+
+test('a session lives in the database: a row at sign-in, gone at logout', async () => {
+  const { request } = await signedInUser();
+  const sessions = (await getDB()).collection('sessions');
+  const id = sessionId(request);
+
+  const row = await sessions.findOne({ _id: id });
+  assert.ok(row, 'no sessions row after sign-in');
+  assert.ok(row.expires > new Date());
+  assert.equal(typeof JSON.parse(row.session).userId, 'string');
+
+  assert.equal((await request('POST', '/api/auth/logout')).status, 204);
+  assert.equal(await sessions.findOne({ _id: id }), null);
+});
+
+test('a session whose row has expired is signed out', async () => {
+  const { request } = await signedInUser();
+  const sessions = (await getDB()).collection('sessions');
+  await sessions.updateOne({ _id: sessionId(request) }, { $set: { expires: new Date(Date.now() - 1000) } });
+
+  assert.equal((await request('GET', '/api/me')).status, 401);
+});
+
 test('signing in again gives a new session id, and the old one stops working', async () => {
   const { request, username } = await signedInUser();
   const before = request.cookie();
@@ -383,17 +408,20 @@ test('an uploaded photo is served only to the visitor who uploaded it', async ()
   const created = await a.request('POST', '/api/listings', form);
   assert.equal(created.status, 201);
   const [image] = (await a.request('GET', `/api/listings/${created.body._id}`)).body.images;
-  assert.match(image, /^\/uploads\//);
+  assert.match(image, /^\/uploads\/[0-9a-f]{24}$/);
 
-  try {
-    assert.equal((await a.request('GET', image)).status, 200);
-    assert.equal((await b.request('GET', image)).status, 404);
-    assert.equal((await client()('GET', image)).status, 404);
-    // Not reachable through the public folder either.
-    assert.equal(fs.existsSync(path.join(__dirname, '..', 'public', image)), false);
-  } finally {
-    fs.rmSync(path.join(UPLOADS_DIR, path.basename(image)), { force: true });
-  }
+  // Sent back byte for byte, with its type, cached only by the visitor's browser.
+  const own = await fetch(base + image, { headers: { cookie: a.request.cookie() } });
+  assert.equal(own.status, 200);
+  assert.equal(own.headers.get('content-type'), 'image/png');
+  assert.equal(own.headers.get('cache-control'), 'private, max-age=86400');
+  assert.deepEqual(new Uint8Array(await own.arrayBuffer()), PNG_BYTES);
+
+  assert.equal((await b.request('GET', image)).status, 404);
+  assert.equal((await client()('GET', image)).status, 404);
+  assert.equal((await a.request('GET', '/uploads/not-a-photo-id')).status, 404);
+  // Not reachable through the public folder either.
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'public', image)), false);
 });
 
 test('deleting a listing deletes its uploaded photos', async () => {
@@ -406,11 +434,13 @@ test('deleting a listing deletes its uploaded photos', async () => {
   const created = await request('POST', '/api/listings', form);
   assert.equal(created.status, 201);
   const [image] = (await request('GET', `/api/listings/${created.body._id}`)).body.images;
-  const file = path.join(UPLOADS_DIR, path.basename(image));
-  assert.equal(fs.existsSync(file), true);
+  const photos = (await getDB()).collection('photos');
+  const _id = new ObjectId(image.slice('/uploads/'.length));
+  assert.ok(await photos.findOne({ _id }));
 
   assert.equal((await request('DELETE', `/api/listings/${created.body._id}`)).status, 204);
-  assert.equal(fs.existsSync(file), false);
+  assert.equal(await photos.findOne({ _id }), null);
+  assert.equal((await request('GET', image)).status, 404);
 });
 
 // --- Profile and favorites ---
@@ -457,7 +487,7 @@ test('removing a favorite takes it off the profile and the listing', async () =>
 
 // --- Bad input: answered with a 4xx, and nothing is saved ---
 
-const uploadedFiles = () => fs.readdirSync(UPLOADS_DIR).sort();
+const storedPhotos = async () => (await getDB()).collection('photos').countDocuments({});
 
 // Each file is [name, type, size, first bytes]; by default a tiny PNG.
 function listingForm(files) {
@@ -624,6 +654,60 @@ test('GET /api/health answers 200, uncached, without starting a session', async 
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
+test('GET /api/warm opens the database and answers 200, uncached, without starting a session', async () => {
+  const res = await fetch(base + '/api/warm');
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(res.headers.get('set-cookie'), null);
+});
+
+test('with REDIRECT_TO set, page requests get a 302 to the same path there, and /api is left alone', async () => {
+  const get = url => fetch(base + url, { redirect: 'manual' });
+  assert.equal((await get('/')).status, 200, 'redirects with REDIRECT_TO unset');
+
+  process.env.REDIRECT_TO = 'https://new.example.com/';
+  try {
+    for (const url of ['/', '/css/styles.css', '/some/page?x=1']) {
+      const res = await get(url);
+      assert.equal(res.status, 302, url);
+      assert.equal(res.headers.get('location'), 'https://new.example.com' + url, url);
+    }
+    assert.equal((await fetch(base + '/', { method: 'HEAD', redirect: 'manual' })).status, 302);
+    assert.equal((await get('/api/health')).status, 200);
+    assert.equal((await get('/api/listings')).status, 200);
+    assert.equal((await get('/api/no-such-thing')).status, 404);
+    // Only reads move: anything else still reaches the app.
+    assert.equal((await fetch(base + '/api/auth/logout', { method: 'POST' })).status, 204);
+  } finally {
+    delete process.env.REDIRECT_TO;
+  }
+});
+
+test('a form-encoded body is not read', async () => {
+  const username = `form${++userCount}`;
+  await client()('POST', '/api/auth/signup', { username, password: 'correct horse' });
+
+  const res = await fetch(base + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': '10.9.9.9' },
+    body: new URLSearchParams({ username, password: 'correct horse' }).toString(),
+  });
+  assert.equal(res.status, 400);
+  assert.equal(res.headers.get('set-cookie'), null);
+});
+
+test('vercel.json gives the static files the same security headers as the app', () => {
+  const { HEADERS } = require('../lib/securityHeaders');
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+  const all = config.headers.find(h => h.source === '/(.*)');
+  const set = Object.fromEntries(all.headers.map(h => [h.key, h.value]));
+
+  assert.deepEqual(set, HEADERS);
+  assert.equal(require('../api'), app);
+});
+
 test('every response carries the security headers, and the page loads no inline script', async () => {
   for (const url of ['/', '/api/health', '/css/styles.css', '/no/such/page']) {
     const res = await fetch(base + url);
@@ -663,9 +747,9 @@ test('an unknown /api path answers 404 in JSON, and any other unknown path a 404
   assert.match(missing.body, /<html/i);
 });
 
-test('a refused upload answers 400 and leaves no file behind', async () => {
+test('a refused upload answers 400 and stores no photo', async () => {
   const { request } = await signedInUser();
-  const before = uploadedFiles();
+  const before = await storedPhotos();
   const sixPhotos = [1, 2, 3, 4, 5, 6].map(n => [`photo${n}.png`, 'image/png']);
   const refused = {
     'wrong type': [['notes.txt', 'text/plain']],
@@ -673,7 +757,7 @@ test('a refused upload answers 400 and leaves no file behind', async () => {
     'an extension that only starts like an image one': [['photo.jpgx', 'image/jpeg']],
     'a content type that only contains an image name': [['photo.png', 'text/png']],
     'image name and type, but not an image inside': [['photo.png', 'image/png', 32, new TextEncoder().encode('<html><script>')]],
-    'over 5 MB': [['huge.png', 'image/png', 5 * 1024 * 1024 + 1]],
+    'over 800 kB': [['huge.png', 'image/png', 800 * 1024 + 1]],
     'six photos': sixPhotos,
     'a good photo, then a bad file': [['ok.png', 'image/png'], ['notes.txt', 'text/plain']],
   };
@@ -684,7 +768,7 @@ test('a refused upload answers 400 and leaves no file behind', async () => {
     assert.equal(typeof res.body.error, 'string', name);
   }
   assert.deepEqual((await request('GET', '/api/profile')).body.listings, []);
-  assert.deepEqual(uploadedFiles(), before);
+  assert.equal(await storedPhotos(), before);
 });
 
 test('a JPEG, PNG, GIF and WebP photo are each accepted', async () => {
@@ -706,12 +790,38 @@ test('a JPEG, PNG, GIF and WebP photo are each accepted', async () => {
 
 test('a listing refused for a bad field does not keep its photo', async () => {
   const { request } = await signedInUser();
-  const before = uploadedFiles();
+  const before = await storedPhotos();
   const form = listingForm([['lamp.png', 'image/png']]);
   form.set('price', 'abc');
 
   assert.equal((await request('POST', '/api/listings', form)).status, 400);
-  assert.deepEqual(uploadedFiles(), before);
+  assert.equal(await storedPhotos(), before);
+});
+
+test('a photo at 800 kB is accepted', async () => {
+  const { request } = await signedInUser();
+  const created = await request('POST', '/api/listings', listingForm([['big.png', 'image/png', 800 * 1024]]));
+
+  assert.equal(created.status, 201);
+  assert.equal((await request('DELETE', `/api/listings/${created.body._id}`)).status, 204);
+});
+
+test('once 300 photos are stored, a new photo is refused but a listing without one is not', async () => {
+  const { request } = await signedInUser();
+  const photos = (await getDB()).collection('photos');
+  const filler = 300 - (await photos.countDocuments({}));
+  await photos.insertMany(Array.from({ length: filler }, () => ({ sandbox: 'filler', type: 'image/png', data: Buffer.from(PNG_BYTES) })));
+  try {
+    const refused = await request('POST', '/api/listings', listingForm([['lamp.png', 'image/png']]));
+    assert.equal(refused.status, 503);
+    assert.match(refused.body.error, /no room for more photos/);
+    assert.equal(await photos.countDocuments({}), 300);
+    assert.deepEqual((await request('GET', '/api/profile')).body.listings, []);
+
+    assert.equal((await request('POST', '/api/listings', listingForm([]))).status, 201);
+  } finally {
+    await photos.deleteMany({ sandbox: 'filler' });
+  }
 });
 
 test('a favorite with a malformed or unknown id is refused and saves nothing', async () => {
