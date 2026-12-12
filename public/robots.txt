@@ -1,0 +1,5 @@
+# barGain is one page; everything else under this host is the API.
+User-agent: *
+Allow: /
+
+Sitemap: https://bargain.alextong.me/sitemap.xml
