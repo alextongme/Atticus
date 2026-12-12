@@ -372,6 +372,14 @@ h3 { font-size: 1.05rem; }
   opacity: 0.18;
   pointer-events: none;
 }
+/* A browser that won't autoplay draws its own play button on the video.
+   This one is only a background, so hide it. */
+.hero-video::-webkit-media-controls,
+.hero-video::-webkit-media-controls-start-playback-button,
+.hero-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
 .hero-inner {
   position: relative;
   width: 100%;
