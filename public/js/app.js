@@ -450,6 +450,25 @@ function heroVisual() {
   '</div>';
 }
 
+// iOS in Low Power Mode, and some data-saver modes, refuse to autoplay even a
+// muted video. Ask to play anyway; if refused, try again on the visitor's
+// first tap or key press, which counts as permission.
+function startHeroVideo() {
+  var video = $('.hero-video');
+  if (!video) return;
+  video.muted = true;
+  var attempt = video.play();
+  if (!attempt || !attempt.catch) return;
+  attempt.catch(function() {
+    var events = ['touchend', 'pointerup', 'keydown'];
+    function retry() {
+      events.forEach(function(e) { window.removeEventListener(e, retry, true); });
+      if (video.isConnected) video.play().catch(function() {});
+    }
+    events.forEach(function(e) { window.addEventListener(e, retry, { capture: true, passive: true }); });
+  });
+}
+
 function landingPage() {
   if (state.user) { router.navigate('/browse'); return; }
   render(
@@ -506,6 +525,7 @@ function landingPage() {
       '</section>' +
     '</div>',
     function() {
+      startHeroVideo();
       var btn = $('#heroDemo');
       if (btn) {
         btn.addEventListener('click', async function() {
