@@ -242,7 +242,8 @@ var cornerLinksHtml =
 // --- Render ---
 function render(html, onMount) {
   $('#app').innerHTML = html + cornerLinksHtml;
-  window.scrollTo(0, 0);
+  // 'instant': the page's smooth scrolling would otherwise slide every new page up from wherever the last one was left
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   refreshUnread();
   if (onMount) requestAnimationFrame(function() { requestAnimationFrame(onMount); });
 }
