@@ -158,15 +158,17 @@ BarGain", the 2016 title art), the address, the repo name and the hidden names.
 - Whether another product is called Atticus: one search on 2026-12-17 found no marketplace, and found two
   legal-tech companies and a book-formatting tool.
 
-*Done 2026-12-17 in this repo, waiting on DNS to ship.* The address lines, README badge and clone lines now
+*Done 2026-12-17.* The address lines, README badge and clone lines now
 say `atticus.alextong.me` and `alextongme/Atticus`. `vercel.json` sends every `bargain.alextong.me` path to
 the same path on `atticus.alextong.me` (308); it is there, not in the server's `REDIRECT_TO`, because Vercel
 serves `public/` without touching Express. Also renamed: the package name, the dev session secret and the
 test database prefix. Left on purpose: the database name `bargain` in `lib/dbConnect.js` (renaming it would
-orphan the live data) and `render.yaml` (old Render setup). This ships only once
-`dig +short A atticus.alextong.me` answers `76.76.21.21` (Alex's A record at Squarespace, host `atticus`);
-pushed before that, bargain would redirect to a dead host. The repo rename and the alextong.me card follow
-the push.
+orphan the live data) and `render.yaml` (old Render setup). DNS is an A record at Squarespace, host
+`atticus`, data `76.76.21.21`. Vercel had not issued its HTTPS certificate 5 minutes after DNS answered;
+`vercel certs issue atticus.alextong.me` did it in 10 seconds. The repo is `alextongme/Atticus` (GitHub
+forwards the old URL), and the alextong.me card, its wake ping and its `connect-src` host point at
+atticus (`e27fba5` there). Keep the `bargain` CNAME at Squarespace and the domain on the Vercel project:
+the redirect only runs for a host Vercel serves.
 
 ## Part 2: marketplace features
 
