@@ -19,6 +19,12 @@ name of the look. The mockup files still say "Crease" in the logo: read that as 
 - The plan should include features that make the app more robust and realistic.
 - The app is renamed **Atticus**, and Crease stays as the look. He did not love the ten names on the canvas,
   proposed "what about atticus", and said "ok do it" to "Atticus as the name and Crease as the look".
+- Atticus is also the mascot, a black cat ("can u make atticus a black cat too, give the site a mascot,
+  maybe make them out of origami"). He left the look to me ("just do one. pick whatever u want"). Drawn
+  2026-12-17: a sitting origami black cat, paper black on the front and coral on the back (coral shows only
+  inside the ears and on the nose), yellow eyes. Source `docs/visual-directions/assets-src/atticus-cat-gen.py`
+  writes `atticus-cat.svg` (whole cat) and `atticus-head.svg` (head, for the logo and icons). Canvas board
+  "Atticus · The mascot".
 
 ## Open: my leans, not Alex's calls
 
@@ -49,9 +55,11 @@ Corners go square. Add one reusable folded-corner style (the clipped corner plus
 paper shadow. Permanent Marker and the round neon price stickers are retired.
 *Check:* coral buttons carry navy text, as in the mockup; confirm 4.5:1 contrast for every text and
 background pair.
+*Measured 2026-12-17:* `#D4483A` fails as text (4.4:1 on white), so coral text uses `#C23B2E`; grey-blue on
+the old darker paper fails, so paper-dark is `#DDE4EA`; field edges need `#7A879F` for 3:1.
 
-**1.2 Header, category bar, footer.** Logo: the folded diamond and the word "Atticus" (the mockup says
-"Crease"), in the header and the footer. Search box with the location button inside it, coral Sell button
+**1.2 Header, category bar, footer.** Logo: Atticus's head (`atticus-head.svg`, copied to `public/images/`)
+and the word "Atticus", in the header and the footer; it replaces the mockup's folded diamond. Search box with the location button inside it, coral Sell button
 with the folded corner, Messages, Log in. Category bar under it. Navy footer with "Meet in public. Pay
 when it is in your hands." The mobile menu keeps working. The browser tab title in `app.js` becomes
 "Atticus".
@@ -63,7 +71,8 @@ neighbourhood name arrives in step 2.5.
 **1.4 Home page.** `#/` becomes the marketplace itself for everyone, signed in or not: the hero ("Unfold
 your neighborhood." plus the origami map), "Just listed near you", the "Make an offer" banner, "Under
 $50". The current marketing hero, the street video and "How it works" go; the About page keeps the
-explanation. Ship the hero as a WebP in `public/images/` (the PNG is about 860 kB).
+explanation. Ship the hero as a WebP in `public/images/` (the PNG is about 860 kB). Atticus (the whole
+cat) sits on the origami map.
 - The four prices in the picture match real sample listings ($70 camera, $110 turntable, $650 sofa, $180
   bike). Keep them in step with the seed.
 - **Reminder for Alex (he asked on 2026-12-17 to be reminded):** a more realistic hero is possible with an
@@ -75,10 +84,12 @@ coral or yellow diamond pin, as in the hero. Category chips match the category b
 
 **1.6 The other pages.** Listing page, sell and edit forms, login and signup, account, messages, About,
 not-found, toast, dialogs, skeletons. The offer panel in a conversation becomes the receipt from the
-mockup (Space Mono, dashed rules, torn bottom edge). Every "BarGain" in these pages' text becomes
+mockup (Space Mono, dashed rules, torn bottom edge). Empty states and not-found show Atticus in place of
+the plain icon. Every "BarGain" in these pages' text becomes
 "Atticus" (login, signup, About, the demo notes under a deal and a thread).
 
-**1.7 Finish.** New favicon and `og-image.jpg`, new README screenshots, rewrite the design section of
+**1.7 Finish.** New favicon, apple-touch icon and `og-image.jpg` from Atticus's head (on a white tile:
+the dark head vanishes on a dark browser tab), new README screenshots, rewrite the design section of
 `REVAMP.md` (the "one shadow, everything else flat" rule changes). The name in `index.html` (title, Open
 Graph tags, the JSON-LD name, the no-JavaScript line), the README and `REVAMP.md` headings and the
 file-header comments becomes Atticus. Look at every page at phone, tablet and desktop widths, and under
