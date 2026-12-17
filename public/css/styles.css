@@ -708,10 +708,26 @@ h3 { font-size: 1.05rem; }
 .card-sheet { height: 100%; background: var(--white); }
 
 .card-media {
+  position: relative;
   aspect-ratio: 1 / 1;
   overflow: hidden;
   background: var(--paper-dark);
 }
+/* Pending and sold, written on a strip of paper over the photo's corner. */
+.status-badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+.status-badge.is-pending { background: var(--mint); color: var(--ink); }
+.status-badge.is-sold { background: var(--ink); color: var(--white); }
+.card-media .status-badge { position: absolute; top: 0.6rem; left: 0.6rem; }
+.card-media:has(.is-sold) .card-image { filter: grayscale(0.7); opacity: 0.75; }
+.profile-listing-info .status-badge { margin-left: 0.6rem; vertical-align: 0.15em; }
+.detail-price .status-badge { margin-left: 0.75rem; vertical-align: 0.4em; font-size: 0.8rem; letter-spacing: 0; }
 .card-image { width: 100%; height: 100%; object-fit: cover; }
 .card-no-image {
   width: 100%;

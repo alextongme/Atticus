@@ -329,8 +329,10 @@ test('after a demo sign-in, no listing shows up twice', async () => {
   const titles = (await request('GET', '/api/listings')).body.map(l => l.title);
   assert.equal(new Set(titles).size, titles.length);
 
-  const anonymous = (await client()('GET', '/api/listings')).body;
-  assert.equal(titles.length, anonymous.length);
+  // The same listings as anyone else, less the demo copy's armchairs, which
+  // start sold (their buyer has already paid) and so leave its browse.
+  const anonymous = (await client()('GET', '/api/listings')).body.map(l => l.title);
+  assert.deepEqual([...titles].sort(), anonymous.filter(t => !/Armchairs/.test(t)).sort());
 });
 
 // --- Listings: writes ---

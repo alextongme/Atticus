@@ -229,3 +229,80 @@ test('a conversation is private to its sandbox', async () => {
   assert.equal((await stranger('GET', '/api/conversations/not-an-id')).status, 404);
   assert.equal((await client()('GET', '/api/conversations')).status, 401);
 });
+
+// --- Listing status: available, pending, sold ---
+
+const statusIn = async (request, id) => (await request('GET', `/api/listings/${id}`)).body.status;
+const inBrowse = async (request, id) => (await request('GET', '/api/listings')).body.some(l => l._id === id);
+
+test('an agreed price marks a seed listing pending for that buyer only, and paying marks it sold', async () => {
+  const request = await signedInUser();
+  const someoneElse = await signedInUser();
+  const listing = await sampleListing(request, 'MacBook');
+  assert.equal(listing.status, 'available');
+  const { body } = await request('POST', `/api/listings/${listing._id}/messages`, { body: 'Hi' });
+
+  await request('POST', `/api/conversations/${body._id}/offers`, { amount: listing.price });
+  assert.equal(await statusIn(request, listing._id), 'pending');
+  assert.ok(await inBrowse(request, listing._id));
+
+  await request('POST', `/api/conversations/${body._id}/payment`, { method: 'cash' });
+  assert.equal(await statusIn(request, listing._id), 'sold');
+  assert.ok(!(await inBrowse(request, listing._id)));
+  const search = (await request('GET', '/api/listings/search?q=macbook')).body;
+  assert.ok(!search.some(l => l._id === listing._id));
+  // The thread goes on: the buyer can still write to the seller.
+  assert.equal((await request('POST', `/api/listings/${listing._id}/messages`, { body: 'On my way' })).status, 201);
+
+  // Nobody else's world changed.
+  assert.equal(await statusIn(someoneElse, listing._id), 'available');
+  assert.ok(await inBrowse(someoneElse, listing._id));
+  assert.ok(await inBrowse(client(), listing._id));
+});
+
+test('the demo copy starts with its armchairs sold, still on the account page', async () => {
+  const { request } = await demoUser();
+  const mine = (await request('GET', '/api/profile')).body.listings;
+  const chairs = mine.find(l => /Armchairs/.test(l.title));
+  const macbook = mine.find(l => /MacBook/.test(l.title));
+
+  assert.equal(chairs.status, 'sold');
+  assert.equal(macbook.status, 'available');
+  assert.ok(!(await inBrowse(request, chairs._id)));
+  assert.ok(await inBrowse(request, macbook._id));
+});
+
+test('a listing its seller marked sold takes no offer until it is back on sale', async () => {
+  const { request } = await demoUser();
+  const macbook = (await request('GET', '/api/profile')).body.listings.find(l => /MacBook/.test(l.title));
+  const priya = (await request('GET', '/api/conversations')).body.find(c => c.otherName === 'Priya K.');
+  const offer = (await request('GET', `/api/conversations/${priya._id}`)).body.messages
+    .find(m => m.kind === 'offer' && m.status === 'pending');
+
+  const sold = await request('PUT', `/api/listings/${macbook._id}/status`, { status: 'sold' });
+  assert.equal(sold.status, 200);
+  assert.equal(sold.body.status, 'sold');
+  assert.equal((await request('POST', `/api/conversations/${priya._id}/offers/${offer._id}/accept`)).status, 409);
+  assert.equal((await request('POST', `/api/conversations/${priya._id}/offers`, { amount: 440 })).status, 409);
+
+  assert.equal((await request('PUT', `/api/listings/${macbook._id}/status`, { status: 'available' })).body.status, 'available');
+  const accepted = await request('POST', `/api/conversations/${priya._id}/offers/${offer._id}/accept`);
+  assert.equal(accepted.status, 200);
+  // A sample buyer pays at once, so the sale goes straight to sold.
+  assert.equal(await statusIn(request, macbook._id), 'sold');
+});
+
+test('only the seller sets a status, and only to sold or available', async () => {
+  const { request } = await demoUser();
+  const macbook = (await request('GET', '/api/profile')).body.listings.find(l => /MacBook/.test(l.title));
+  const stranger = await signedInUser();
+  const seed = await sampleListing(stranger, 'Chesterfield');
+
+  for (const status of ['pending', 'gone', undefined, ['sold']]) {
+    assert.equal((await request('PUT', `/api/listings/${macbook._id}/status`, { status })).status, 400, String(status));
+  }
+  assert.equal((await stranger('PUT', `/api/listings/${macbook._id}/status`, { status: 'sold' })).status, 404);
+  assert.equal((await stranger('PUT', `/api/listings/${seed._id}/status`, { status: 'sold' })).status, 404);
+  assert.equal((await client()('PUT', `/api/listings/${seed._id}/status`, { status: 'sold' })).status, 401);
+  assert.equal((await request('PUT', '/api/listings/not-an-id/status', { status: 'sold' })).status, 400);
+});

@@ -380,6 +380,14 @@ function isSaved(l) {
 // A card is a white sheet with its top-right corner folded. The title's link
 // stretches over the whole sheet (.card-link::after), so the save heart can be
 // a real button beside it rather than a button inside a link.
+// "Pending" once a price is agreed, "Sold" once the buyer has paid or the
+// seller marked it; nothing while it is for sale.
+var STATUS_LABELS = { pending: 'Pending', sold: 'Sold' };
+function statusBadge(l) {
+  var label = STATUS_LABELS[l.status];
+  return label ? '<span class="status-badge is-' + l.status + '">' + label + '</span>' : '';
+}
+
 function listingCard(l) {
   var imgHtml = (l.images && l.images.length)
     ? '<img class="card-image" src="' + escapeHtml(l.images[0]) + '" alt="" loading="lazy">'
@@ -387,7 +395,7 @@ function listingCard(l) {
 
   return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
     '<div class="card-sheet folded">' +
-      '<div class="card-media">' + imgHtml + '</div>' +
+      '<div class="card-media">' + imgHtml + statusBadge(l) + '</div>' +
       '<div class="card-body">' +
         '<div class="card-top">' +
           '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + '</span>' +
@@ -557,7 +565,8 @@ function shortTitle(title) {
 // person's own.
 function offerListing(listings) {
   var others = listings.filter(function(l) {
-    return l.images && l.images.length && !(state.user && l.sellerId === state.user._id);
+    return l.images && l.images.length && (!l.status || l.status === 'available') &&
+      !(state.user && l.sellerId === state.user._id);
   });
   return others.find(function(l) { return /chesterfield/i.test(l.title); }) ||
     others.slice().sort(function(a, b) {
@@ -1096,10 +1105,23 @@ function listingDetailPage(params) {
         var located = hasCoords(l);
         var sellerName = l.sellerName || l.username;
         var mine = state.user && state.user._id === l.sellerId;
-        var contact = !state.user
-          ? '<a href="#/login" class="btn btn-coral btn-block">Log in to message or save</a>'
-          : mine
-            ? '<p class="ask-own">This is your listing.</p><a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>'
+        var sold = l.status === 'sold';
+        var ownNote = {
+          available: 'This is your listing.',
+          pending: 'This is your listing. A price is agreed, so it shows as pending until the buyer pays.',
+          sold: 'This is your listing. It has sold, and it no longer shows in browse or search.',
+        };
+        var contact = mine
+          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) + '</p>' +
+            '<a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>' +
+            (sold
+              ? '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="available">Put back on sale</button>'
+              : '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="sold">Mark as sold</button>')
+          : sold
+            ? '<p class="ask-own">This has sold. Anything you said to the seller is still in <a href="#/messages">Messages</a>.</p>' +
+              '<a href="#/browse" class="btn btn-outline btn-block">Browse what is for sale</a>'
+          : !state.user
+            ? '<a href="#/login" class="btn btn-coral btn-block">Log in to message or save</a>'
             : '<form class="ask-seller" id="askForm">' +
                 '<label class="form-label" for="askBody">Message ' + escapeHtml(firstName(sellerName)) + '</label>' +
                 '<textarea class="form-input form-textarea" id="askBody" name="body" rows="3" maxlength="1000" required>Hi! Is this still available?</textarea>' +
@@ -1114,7 +1136,7 @@ function listingDetailPage(params) {
             '<div class="buy-box-wrap paper"><aside class="buy-box folded" aria-label="Listing summary">' +
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + '</p>' +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
@@ -1161,6 +1183,22 @@ function listingDetailPage(params) {
             } catch (err) {
               showToast(err.message, 'error');
               btn.disabled = false; btn.textContent = 'Send message';
+            }
+          });
+        }
+
+        var statusBtn = $('#statusBtn');
+        if (statusBtn) {
+          statusBtn.addEventListener('click', async function() {
+            var next = this.dataset.status;
+            this.disabled = true;
+            try {
+              await API.setListingStatus(l._id, next);
+              showToast(next === 'sold' ? 'Marked as sold' : 'Back on sale');
+              listingDetailPage(params);
+            } catch (err) {
+              showToast(err.message, 'error');
+              this.disabled = false;
             }
           });
         }
@@ -1425,7 +1463,7 @@ var profilePage = requireAuth(function() {
                 : listings.map(function(l) {
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + escapeHtml(l.title) + '</h3>' +
-                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + '</p>' +
+                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
                       '<p>' + escapeHtml(CATEGORIES[l.category] || l.category) + ' &middot; ' + (l.favoriteUsers ? l.favoriteUsers.length : 0) + ' watching</p>' +
                     '</div><div class="profile-listing-actions">' +
                       '<a href="#/listing/' + l._id + '" class="btn btn-outline btn-sm">View</a>' +

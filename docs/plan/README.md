@@ -179,6 +179,11 @@ changes ride on the same marker, since nothing deploys until the branch is merge
 - Pending and sold listings show a badge. Sold ones leave browse and search, stay on the seller's account
   page, and refuse new messages and offers.
 - The seller can put a pending listing back to available.
+*Done 2026-12-17* (`lib/listingStatus.js`). A visitor's own listing keeps its status on the row. A seed
+listing is shared, so its status for one visitor comes from that visitor's own deal about it; nobody else
+sees it change. My call: "Put back on sale" also works on a sold listing, because a sample buyer pays the
+moment a price is agreed, so the seller's own listings go straight past pending. The demo copy now starts
+with its armchairs sold (Kwame has paid), which shows the badge on the account page.
 
 **2.3 Condition, and a fixed category list.** Add a condition field (New, Like new, Good, Fair, For
 parts) to the sell and edit forms, cards and the listing page; give every sample listing one. The server

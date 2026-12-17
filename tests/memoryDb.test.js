@@ -54,6 +54,14 @@ test('$in matches ObjectIds by value', async () => {
   assert.deepEqual(found.map(d => d.title), ['Lamp', 'Chair']);
 });
 
+test('$nin leaves out ObjectIds by value, and $ne matches a missing field', async () => {
+  const col = await listings([{ title: 'Lamp' }, { title: 'Desk', status: 'sold' }, { title: 'Chair' }]);
+  const [lamp] = col.docs;
+
+  const found = await col.find({ _id: { $nin: [new ObjectId(String(lamp._id))] }, status: { $ne: 'sold' } }).toArray();
+  assert.deepEqual(found.map(d => d.title), ['Chair']);
+});
+
 test('updateOne applies $set and reports when nothing matched', async () => {
   const col = await listings([{ title: 'Lamp', price: 10 }]);
 

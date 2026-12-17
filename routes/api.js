@@ -10,6 +10,7 @@ const { visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } =
 const messages = require('../lib/messages');
 const { toPoint, withLocation } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
+const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
 
 const SALT_ROUNDS = 10;
 
@@ -219,8 +220,10 @@ async function findListings(db, filter, near) {
 // on any older row still holding them.
 const publicListing = ({ email, tel, ...listing }) => listing;
 
-async function listingsForVisitors(db, listings) {
-  return (await messages.withSellerNames(db, listings)).map(publicListing);
+// Listings as one visitor sees them: seller names, each one's status for this
+// visitor (`deals` from dealsFor), and no contact details.
+async function listingsForVisitors(db, listings, deals = {}) {
+  return withStatus(await messages.withSellerNames(db, listings), deals).map(publicListing);
 }
 
 // --- Auth Middleware ---
@@ -403,8 +406,9 @@ router.get('/listings', async (req, res) => {
     const { near, error } = readNear(req.query);
     if (error) return res.status(400).json({ error });
     const db = await getDB();
-    const listings = await findListings(db, visibleListings(req.session), near);
-    res.json(await listingsForVisitors(db, listings));
+    const deals = await dealsFor(db, req.session);
+    const listings = await findListings(db, forSale(visibleListings(req.session), deals), near);
+    res.json(await listingsForVisitors(db, listings, deals));
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch listings' });
   }
@@ -419,14 +423,15 @@ router.get('/listings/search', async (req, res) => {
     }
     const { near, error } = readNear(req.query);
     if (error) return res.status(400).json({ error });
-    const filter = visibleListings(req.session);
+    const db = await getDB();
+    const deals = await dealsFor(db, req.session);
+    const filter = forSale(visibleListings(req.session), deals);
     if (q) {
       const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.title = { $regex: escaped, $options: 'i' };
     }
-    const db = await getDB();
     const listings = await findListings(db, filter, near);
-    res.json(await listingsForVisitors(db, listings));
+    res.json(await listingsForVisitors(db, listings, deals));
   } catch (err) {
     res.status(500).json({ error: 'Search failed' });
   }
@@ -440,7 +445,7 @@ router.get('/listings/:id', async (req, res) => {
       ...visibleListings(req.session),
     });
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    const [shown] = await listingsForVisitors(db, [listing]);
+    const [shown] = await listingsForVisitors(db, [listing], await dealsFor(db, req.session));
     res.json(shown);
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
@@ -506,7 +511,28 @@ router.put('/listings/:id', authenticate, async (req, res) => {
       { returnDocument: 'after' }
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
-    res.json(publicListing(result));
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }));
+  } catch (err) {
+    res.status(400).json({ error: 'Invalid listing ID' });
+  }
+});
+
+// The seller marks their listing sold, or puts it back on sale (a buyer who
+// never came, a sale that fell through).
+router.put('/listings/:id/status', authenticate, async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (status !== 'sold' && status !== 'available') {
+      return res.status(400).json({ error: 'Status must be sold or available' });
+    }
+    const db = await getDB();
+    const result = await db.collection('listings').findOneAndUpdate(
+      { _id: new ObjectId(req.params.id), sellerId: String(req.session.userId), sandbox: req.user.sandbox },
+      { $set: { status } },
+      { returnDocument: 'after' }
+    );
+    if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }));
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -551,7 +577,11 @@ router.get('/profile', authenticate, async (req, res) => {
       : [];
 
     const { password, ...user } = req.user;
-    res.json({ user, listings: listings.map(publicListing), favorites: await listingsForVisitors(db, favorites) });
+    res.json({
+      user,
+      listings: withStatus(listings, {}).map(publicListing),
+      favorites: await listingsForVisitors(db, favorites, await dealsFor(db, req.session)),
+    });
   } catch (err) {
     res.status(500).json({ error: 'Could not load profile' });
   }
@@ -638,6 +668,12 @@ router.post('/listings/:id/messages', authenticate, async (req, res) => {
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     const me = String(req.user._id);
     if (listing.sellerId === me) return res.status(400).json({ error: 'This is your own listing' });
+    // A sold listing takes no new conversations; one already open goes on.
+    if (statusOf(listing, await dealsFor(db, req.session)) === 'sold') {
+      const open = await db.collection('conversations')
+        .findOne({ listingId: String(listing._id), buyerId: me, sandbox: req.user.sandbox });
+      if (!open) return res.status(409).json({ error: 'This listing has sold' });
+    }
     const conv = await messages.conversationFor(db, req.user, listing);
     await messages.sendText(db, conv, me, body);
     res.status(201).json(await messages.threadView(db, conv, me));

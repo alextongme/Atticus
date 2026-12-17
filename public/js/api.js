@@ -44,6 +44,7 @@ const API = {
       });
   },
   updateListing(id, data) { return this.request('/api/listings/' + id, { method: 'PUT', body: JSON.stringify(data) }); },
+  setListingStatus(id, status) { return this.request('/api/listings/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status: status }) }); },
   deleteListing(id)       { return this.request('/api/listings/' + id, { method: 'DELETE' }); },
 
   // Profile & Favorites
