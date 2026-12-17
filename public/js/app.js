@@ -1205,8 +1205,8 @@ function resultsPage(opts) {
       function showRadius() {
         if (!radius || !loc || radiusCircle) return;
         radiusCircle = L.circle([loc.lat, loc.lng], {
-          radius: radius * METERS_PER_MILE, color: '#1A2748', weight: 1.5, dashArray: '6 6',
-          fill: true, fillColor: '#1A2748', fillOpacity: 0.04, interactive: false,
+          radius: radius * METERS_PER_MILE, color: '#2B1F2E', weight: 1.5, dashArray: '6 6',
+          fill: true, fillColor: '#2B1F2E', fillOpacity: 0.04, interactive: false,
         }).addTo(map);
       }
 
@@ -1580,7 +1580,7 @@ function listingDetailPage(params, query) {
             // say "here" about a place that is not it.
             map.setView([+l.latitude, +l.longitude], 15);
             L.circle([+l.latitude, +l.longitude], {
-              radius: APPROX_METERS, color: '#D4483A', weight: 2, fillColor: '#FF6B5C', fillOpacity: 0.18, interactive: false,
+              radius: APPROX_METERS, color: '#D2637F', weight: 2, fillColor: '#F48FAA', fillOpacity: 0.18, interactive: false,
             }).addTo(map);
           } else {
             map.setView([+l.latitude, +l.longitude], 14);

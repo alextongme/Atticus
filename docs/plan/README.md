@@ -39,7 +39,7 @@ name of the look. The mockup files still say "Crease" in the logo: read that as 
 | Which features? | Everything in Part 2 above the cut line | Each is something every real marketplace has and the app lacks. |
 | Hero art | Keep the drawn SVG hero for now | Alex approved it. See the Odysseus note in step 1.4. |
 | Font | Sora + Space Mono, as in the mockup | Alex approved the mockup. Note: the app used Sora before 2026-12-11 and moved off it. |
-| New colours for the black cat? (Alex wondered, 2026-12-17; not answered yet) | Keep the Crease palette | The cat is built from it: navy-black body, coral ears, eyes the yellow of the map pins. Only the navy footer hid him, and the lit edge fixed that. |
+| New colours for the black cat? | **Sakura, Alex's call** (2026-12-17: "ok go with sakura", picked from six options after liking Washi or Sakura) | Plum-black ink and cat, cherry-pink buttons, ear backs and nose, green eyes, leaf-green panels and hero map, dark-pink map pins. Token names `--coral`/`--mint` kept. Step 1.1's values below are the first (Crease) palette, kept as history. |
 | The header's area button | Says "New York" and opens the map | Every sample listing is in New York. Step 2.5 turns it into the radius choice. |
 
 ## Graphics to do (Alex's, later)

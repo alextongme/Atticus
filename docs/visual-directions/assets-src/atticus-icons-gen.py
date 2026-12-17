@@ -48,12 +48,12 @@ head_inline = head.replace('role="img" aria-label="Atticus"', 'width="64" height
 open(os.path.join(OUT, 'og.html'), 'w').write('''<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;800&display=swap" rel="stylesheet">
 <style>
-html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#E9EEF2;color:#1A2748;font-family:Sora,sans-serif}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#F5EFEA;color:#2B1F2E;font-family:Sora,sans-serif}
 .logo{position:absolute;left:72px;top:64px;display:flex;align-items:center;gap:16px;font-weight:800;font-size:40px;letter-spacing:-0.02em}
 h1{position:absolute;left:72px;top:170px;margin:0;font-weight:800;font-size:76px;line-height:1.02;letter-spacing:-0.035em}
-p{position:absolute;left:76px;top:356px;margin:0;font-size:26px;line-height:1.4;color:#55627F;max-width:15em}
+p{position:absolute;left:76px;top:356px;margin:0;font-size:26px;line-height:1.4;color:#6E5F70;max-width:15em}
 img{position:absolute;right:-40px;bottom:36px;width:780px;height:auto}
-.bar{position:absolute;left:0;right:0;bottom:0;height:14px;background:#FF6B5C}
+.bar{position:absolute;left:0;right:0;bottom:0;height:14px;background:#F48FAA}
 </style></head><body>
 <div class="logo">''' + head_inline + '''Atticus</div>
 <h1>Unfold your<br>neighborhood.</h1>

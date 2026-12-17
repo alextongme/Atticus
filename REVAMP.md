@@ -23,7 +23,7 @@ Atticus began in 2016 as BarGain, an Express/EJS/MongoDB app, and was rebuilt in
 ## Design System
 
 ### Direction: Crease (folded paper)
-Navy ink on cool grey paper, one coral for action, mint for quiet panels, and origami as the one ornament: a sheet with its top-right corner folded down. Chosen 2026-12-17 over the "stoop sale" neon stickers, and the app was renamed Atticus the same day. Atticus is also the mascot, a black cat folded from paper. The mockup it was built from is `docs/visual-directions/CreaseHome.dc.html`; the plan, step by step, is `docs/plan/README.md`. The live tokens are in `:root` at the top of `public/css/styles.css`.
+Plum-black ink on warm rice paper, one cherry pink for action, pale leaf green for quiet panels, and origami as the one ornament: a sheet with its top-right corner folded down. Chosen 2026-12-17 over the "stoop sale" neon stickers, and the app was renamed Atticus the same day. Atticus is also the mascot, a black cat folded from paper. The colours started as navy, coral and mint and became Sakura the same day (Alex: "ok go with sakura"), picked from six options; the token names `--coral` and `--mint` stayed, so `--coral` is the pink and `--mint` the green. The mockup it was built from is `docs/visual-directions/CreaseHome.dc.html`; the plan, step by step, is `docs/plan/README.md`. The live tokens are in `:root` at the top of `public/css/styles.css`.
 
 ### Typography
 - **Sora** (400–800) for everything, prices included. Prices are bold text, not stickers.
@@ -33,33 +33,33 @@ Navy ink on cool grey paper, one coral for action, mint for quiet panels, and or
 ### Colour tokens
 | Token | Value | Usage |
 |---|---|---|
-| `--ink` | `#1A2748` | Text, headings, the footer, the selected category |
-| `--muted` | `#55627F` | Secondary text (6.1:1 on white) |
-| `--paper` | `#E9EEF2` | The page |
-| `--paper-dark` | `#DDE4EA` | Photo wells, skeletons |
+| `--ink` | `#2B1F2E` | Text, headings, the footer, the selected category |
+| `--muted` | `#6E5F70` | Secondary text (5.9:1 on white) |
+| `--paper` | `#F5EFEA` | The page |
+| `--paper-dark` | `#EBE1DA` | Photo wells, skeletons |
 | `--white` | `#FFFFFF` | Sheets: cards, forms, the buy box, receipts |
-| `--coral` | `#FF6B5C` | Primary buttons, a picked map tag; always with navy text (5.3:1) |
-| `--coral-dark` | `#D4483A` | The fold's dark side, a saved heart, rings; never text (4.4:1) |
-| `--coral-ink` | `#C23B2E` | Coral as text (5.3:1 on white) |
-| `--mint` | `#BFE6E0` | The offer banner, step icons |
-| `--border` | `#C3CED6` | Dividers |
-| `--field-edge` | `#7A879F` | Form field edges (3:1) |
+| `--coral` | `#F48FAA` | Cherry pink: primary buttons, a picked map tag; always with ink text (7.0:1) |
+| `--coral-dark` | `#D2637F` | The fold's dark side, a saved heart, rings; never text (3.6:1) |
+| `--coral-ink` | `#B23A5C` | Pink as text (5.8:1 on white) |
+| `--mint` | `#DCE8D2` | Pale leaf green: the offer banner, step icons |
+| `--border` | `#D8CACB` | Dividers |
+| `--field-edge` | `#968592` | Form field edges (3:1) |
 
-White text never sits on coral (2.8:1). Every text pair was measured on 2026-12-17 and passes 4.5:1.
+White text never sits on the pink (2.2:1). Every text pair was measured on 2026-12-17 and passes 4.5:1.
 
 ### The rules
 1. **Sheets fold, nothing else decorates.** A sheet of paper (a card, a form, the buy box, the offer banner, a map tag) gets `.folded`: a clip-path cuts the top-right corner and a gradient flap lies over it. Its shadow, `--shadow-paper` (a `drop-shadow` filter), goes on the parent as `.paper`, because the clip-path would cut off a shadow on the sheet itself. Things that float (the toast, the open menu, popups) keep `--shadow-float`.
 2. **Square corners everywhere.**
 3. **Hover only where there is a mouse, and always mirrored on focus.** Every hover effect sits in one `@media (hover: hover) and (pointer: fine)` block, and each has the same look on `:focus-visible`.
-4. **One focus ring:** 2px navy. A card's ring goes round the whole card (`:has(.card-link:focus-visible)`).
+4. **One focus ring:** 2px ink. A card's ring goes round the whole card (`:has(.card-link:focus-visible)`).
 
 ### Key patterns
 - **Listing cards.** A white folded sheet: square photo, bold price, a save heart, a one-line title, then "6 min walk" once the location is known (80 m a minute; miles past 30 minutes; nothing past 50 miles). The title's link stretches over the card (`::after`), so the heart is a real button beside it, not a button inside a link.
-- **Map tags.** As in the hero picture: a paper diamond pin whose tip is the point, and a white folded tag beside it. Yellow pins; the one under the pointer, picked, or tied to a hovered card turns coral. Tags that would overlap merge ("$85 +3"), worked out again on every zoom.
+- **Map tags.** As in the hero picture: a paper diamond pin whose tip is the point, and a white folded tag beside it. Dark pink pins; the one under the pointer, picked, or tied to a hovered card turns the light pink. Tags that would overlap merge ("$85 +3"), worked out again on every zoom.
 - **Home.** The origami hero (`public/images/hero-map.webp`, drawn by `docs/visual-directions/assets-src/crease-hero-gen.py`, with Atticus sitting on the map), the newest listings, the "Make an offer" banner with its receipt, and "Under $50". The home page never asks for the location; walk times appear only if it was already allowed.
 - **Browse and search.** At 1024px and wider the results sit in a list column beside a sticky map (40%). On browse the category bar is the filter and works in place; search has chips drawn like the bar.
 - **Receipts.** Space Mono on a white slip, dashed rules, a torn bottom edge, tilted a degree or two. The home page's offer and a conversation's deal (before a price is agreed and after) use the same `.receipt`.
-- **Atticus.** The head is the logo (`atticus-head.svg`); the whole cat sits on the hero map, beside the About intro and over every empty state and the not-found page. On the navy footer he gets a thin lit edge instead of a tile. The favicon puts his head on a white tile, since a dark head vanishes on a dark tab.
+- **Atticus.** The head is the logo (`atticus-head.svg`); the whole cat sits on the hero map, beside the About intro and over every empty state and the not-found page. On the dark footer he gets a thin lit edge instead of a tile. The favicon puts his head on a white tile, since a dark head vanishes on a dark tab.
 - **Skeletons, not spinners,** in the shape of the page, with `aria-busy` and hidden "Loading…" text.
 
 ### Motion
