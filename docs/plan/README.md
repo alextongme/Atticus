@@ -25,6 +25,9 @@ name of the look. The mockup files still say "Crease" in the logo: read that as 
   inside the ears and on the nose), yellow eyes. Source `docs/visual-directions/assets-src/atticus-cat-gen.py`
   writes `atticus-cat.svg` (whole cat) and `atticus-head.svg` (head, for the logo and icons). Canvas board
   "Atticus · The mascot".
+- No white tile behind Atticus ("i dont like how the cat icon has a white background in the footer"). On
+  a dark background he gets a thin lit edge instead (four 1px `drop-shadow`s in `#8A97B0`, see
+  `.footer-logo img`). He said everything else in step 1.2 "looks great".
 
 ## Open: my leans, not Alex's calls
 
@@ -36,6 +39,8 @@ name of the look. The mockup files still say "Crease" in the logo: read that as 
 | Which features? | Everything in Part 2 above the cut line | Each is something every real marketplace has and the app lacks. |
 | Hero art | Keep the drawn SVG hero for now | Alex approved it. See the Odysseus note in step 1.4. |
 | Font | Sora + Space Mono, as in the mockup | Alex approved the mockup. Note: the app used Sora before 2026-12-11 and moved off it. |
+| New colours for the black cat? (Alex wondered, 2026-12-17; not answered yet) | Keep the Crease palette | The cat is built from it: navy-black body, coral ears, eyes the yellow of the map pins. Only the navy footer hid him, and the lit edge fixed that. |
+| The header's area button | Says "New York" and opens the map | Every sample listing is in New York. Step 2.5 turns it into the radius choice. |
 
 ## Part 1: the Crease look and the name Atticus (no behaviour changes)
 
@@ -55,7 +60,7 @@ Corners go square. Add one reusable folded-corner style (the clipped corner plus
 paper shadow. Permanent Marker and the round neon price stickers are retired.
 *Check:* coral buttons carry navy text, as in the mockup; confirm 4.5:1 contrast for every text and
 background pair.
-*Measured 2026-12-17:* `#D4483A` fails as text (4.4:1 on white), so coral text uses `#C23B2E`; grey-blue on
+*Done 2026-12-17 (`e98b154`).* *Measured 2026-12-17:* `#D4483A` fails as text (4.4:1 on white), so coral text uses `#C23B2E`; grey-blue on
 the old darker paper fails, so paper-dark is `#DDE4EA`; field edges need `#7A879F` for 3:1.
 
 **1.2 Header, category bar, footer.** Logo: Atticus's head (`atticus-head.svg`, copied to `public/images/`)
@@ -63,6 +68,9 @@ and the word "Atticus", in the header and the footer; it replaces the mockup's f
 with the folded corner, Messages, Log in. Category bar under it. Navy footer with "Meet in public. Pay
 when it is in your hands." The mobile menu keeps working. The browser tab title in `app.js` becomes
 "Atticus".
+*Done 2026-12-17.* The category bar links to `#/browse?cat=<key>`; browse starts filtered by it, and a chip
+click rewrites the address and the bar. The footer took the rhino, LinkedIn and GitHub links (they floated
+in the corner before). Header height is `--nav-h`.
 
 **1.3 Listing cards.** White card, folded top-right corner, square photo, bold price, heart, one-line
 title, then "6 min walk" when the distance is known (distance ÷ 80 m a minute; miles past 30 minutes). The

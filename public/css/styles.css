@@ -37,6 +37,7 @@
   --font: 'Sora', system-ui, sans-serif;
   --font-mono: 'Space Mono', ui-monospace, monospace;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --nav-h: 72px;           /* the fixed header; the category bar scrolls away under it */
 }
 
 /* --- Base --- */
@@ -232,89 +233,117 @@ h3 { font-size: 1.05rem; }
 .dropzone-label.is-dragover { border-color: var(--ink); border-style: solid; background: var(--white); }
 .dropzone-input:focus-visible + .dropzone-label { outline: var(--focus-ring); outline-offset: 2px; }
 
-/* --- Navbar --- */
+/* --- Header --- */
 .nav {
   position: fixed;
   top: 0; left: 0; right: 0;
-  height: 68px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  height: var(--nav-h);
+  background: var(--white);
   display: flex;
   align-items: center;
+  gap: 1.25rem;
   padding: 0 2rem;
   z-index: 1000;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border);
 }
 
 .nav-logo {
-  font-family: var(--font);
-  font-weight: 800;
-  font-size: 1.1rem;
-  line-height: 1;
-  color: var(--ink);
-  margin-right: 2rem;
-  flex-shrink: 0;
-}
-.nav-links {
   display: flex;
-  gap: 0.25rem;
-  flex: 1;
-}
-
-.nav-links a {
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: var(--muted);
-  padding: 0.45rem 0.9rem;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
-}
-.nav-links a.active {
-  color: var(--coral-ink);
-  background: transparent;
-  font-weight: 600;
-}
-
-.nav-search {
-  position: relative;
-  margin-left: auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   flex-shrink: 0;
 }
-.nav-search-icon {
-  position: absolute;
-  left: 0.95rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
-}
+.nav-logo img { width: 36px; height: 36px; }
 
-.nav-search-input {
+/* The search box holds the icon, the field and the area link; the box, not the
+   field, shows the focus ring. */
+.nav-search {
+  flex: 1 1 420px;
+  min-width: 0;
+  max-width: 640px;
+  height: 44px;
+  display: flex;
+  align-items: center;
   background: var(--paper);
   border: 1.5px solid var(--field-edge);
-  padding: 0.5rem 1.15rem 0.5rem 2.45rem;
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 0.88rem;
-  width: 240px;
-  transition: width 0.3s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background-color 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background-color 0.2s var(--ease);
 }
-.nav-search-input:focus {
-  outline: none;
+.nav-search:has(.nav-search-input:focus) {
   border-color: var(--coral-dark);
-  width: 300px;
   box-shadow: var(--field-ring);
   background: var(--white);
 }
+.nav-search-icon { flex: none; margin-left: 0.85rem; color: var(--ink); }
+.nav-search-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 0.95rem;
+}
+.nav-search-input:focus { outline: none; }
 .nav-search-input::placeholder { color: var(--muted); opacity: 1; }
+.nav-area {
+  flex: none;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.9rem;
+  border-left: 1.5px solid var(--field-edge);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nav-area svg { color: var(--coral-dark); }
+.nav-area:focus-visible { outline-offset: -3px; }
+
+.nav-sell {
+  --fold: 12px;
+  --fold-shade: var(--coral-dark);
+  --fold-mid: #FF8F83;
+  --fold-lit: #FFC4BD;
+  flex-shrink: 0;
+  margin-left: auto;
+  height: 44px;
+  padding: 0 1.4rem 0 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.nav-links { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.nav-links a {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.nav-links a.active { color: var(--coral-ink); }
+.nav-links .nav-login { padding: 0 1.1rem; border: 2px solid var(--ink); font-weight: 700; }
 
 .nav-toggle {
   display: none;
+  flex-shrink: 0;
   background: none;
   border: none;
   cursor: pointer;
   padding: 9px 11px;
-  margin-left: auto;
 }
 .nav-toggle span {
   display: block;
@@ -322,7 +351,6 @@ h3 { font-size: 1.05rem; }
   height: 2px;
   background: var(--ink);
   margin: 5px 0;
-  border-radius: 2px;
   transition: transform 0.2s var(--ease), opacity 0.2s var(--ease);
 }
 /* Open: the outer bars cross into an X (bar centres sit 7px apart), the middle one fades. */
@@ -330,10 +358,87 @@ h3 { font-size: 1.05rem; }
 .nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
 .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
+/* --- Category bar: under the header, scrolls away with the page --- */
+.cat-bar { background: var(--white); border-bottom: 1px solid var(--border); }
+.cat-bar ul {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 2rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cat-bar ul::-webkit-scrollbar { display: none; }
+.cat-bar a {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 0.9rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.cat-bar a[aria-current] { background: var(--ink); color: var(--white); }
+
+/* --- Footer --- */
+.site-footer { background: var(--ink); color: var(--border); }
+.site-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2.25rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+}
+.footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--white);
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+/* Atticus is a black cat, so on navy only his eyes and ears would show: a thin
+   lit edge, like light on the edge of folded paper, keeps his outline. Four
+   one-pixel shadows make a crisp edge where one blurred shadow would glow. */
+.footer-logo img {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(1px 0 0 #8A97B0) drop-shadow(-1px 0 0 #8A97B0) drop-shadow(0 1px 0 #8A97B0) drop-shadow(0 -1px 0 #8A97B0);
+}
+.footer-line { margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.5; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.footer-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--white);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.footer-social { display: flex; gap: 0.6rem; }
+.footer-social a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--border);
+  transition: color 0.2s var(--ease);
+}
+/* Navy text and the navy focus ring vanish here: links turn coral (5.3:1), the ring white. */
+.site-footer :focus-visible { outline-color: var(--white); }
+
 /* --- Layout --- */
-.page { padding-top: 68px; min-height: 100vh; min-height: 100dvh; }
-/* Animate the content, never the nav: every route re-renders the nav, and a fading nav makes each click feel like a full page load. */
-.page > :not(.nav) { animation: fadeIn 0.35s ease-out; }
+.page { padding-top: var(--nav-h); flex: 1 0 auto; }
+/* The page fills the window, so a short page still has its footer at the bottom. */
+#app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+/* Animate the content, never the header or the category bar: every route re-renders them, and a fading header makes each click feel like a full page load. */
+.page > :not(.nav):not(.cat-bar) { animation: fadeIn 0.35s ease-out; }
 .page-full { padding-top: 0; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
 
@@ -754,9 +859,9 @@ h3 { font-size: 1.05rem; }
   .results-map {
     order: 0;
     position: sticky;
-    top: 68px;
-    height: calc(100vh - 68px);
-    height: calc(100dvh - 68px);
+    top: var(--nav-h);
+    height: calc(100vh - var(--nav-h));
+    height: calc(100dvh - var(--nav-h));
     border-left: 1px solid var(--border);
   }
   .results-map .map-container { height: 100%; min-height: 0; border-bottom: none; }
@@ -856,7 +961,7 @@ h3 { font-size: 1.05rem; }
 /* Stick only when the whole box fits under the nav; otherwise its map would
    stay out of reach until the end of the page. */
 @media (min-width: 900px) and (min-height: 800px) {
-  .buy-box { position: sticky; top: calc(68px + 1.5rem); }
+  .buy-box { position: sticky; top: calc(var(--nav-h) + 1.5rem); }
 }
 
 .gallery-main {
@@ -1082,11 +1187,11 @@ h3 { font-size: 1.05rem; }
 }
 
 /* --- Toast --- */
-/* Bottom centre, above the corner links on every width. */
+/* Bottom centre. */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(1.25rem + 40px + 0.75rem);
+  bottom: 1.25rem;
   width: max-content;
   max-width: calc(100vw - 2rem);
   padding: 0.75rem 1.35rem;
@@ -1148,22 +1253,22 @@ h3 { font-size: 1.05rem; }
 
 /* --- Paper: the folded corner and the paper shadow --- */
 /* .folded cuts the top-right corner off a sheet and lays its flap down on the
-   sheet, dark at the crease and lit at the tip; --fold sets its size. The flap
+   sheet, dark at the crease and lit at the tip; --fold sets its size (30px if
+   unset, read with a fallback so any rule can set it, wherever it sits). The flap
    is a gradient, not a clip-path, so its own drop-shadow survives. A shadow
    under the whole sheet goes on the parent as .paper: the clip-path that cuts
    the corner would also cut off a shadow drawn on the sheet itself. */
 .folded {
-  --fold: 30px;
   position: relative;
-  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - var(--fold, 30px)) 0, 100% var(--fold, 30px), 100% 100%, 0 100%);
 }
 .folded::after {
   content: '';
   position: absolute;
   top: 0;
   right: 0;
-  width: var(--fold);
-  height: var(--fold);
+  width: var(--fold, 30px);
+  height: var(--fold, 30px);
   background: linear-gradient(45deg, var(--fold-shade) 0%, var(--fold-mid) 30%, var(--fold-lit) 50%, transparent 50%);
   filter: drop-shadow(-2px 3px 2px rgba(26, 39, 72, 0.4));
   pointer-events: none;
@@ -1386,7 +1491,7 @@ h3 { font-size: 1.05rem; }
 
 @media (min-width: 900px) {
   .thread-grid { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-  .thread-side { order: 2; position: sticky; top: 92px; }
+  .thread-side { order: 2; position: sticky; top: calc(var(--nav-h) + 1.5rem); }
 }
 
 /* --- Animations --- */
@@ -1408,63 +1513,32 @@ h3 { font-size: 1.05rem; }
   to { opacity: 0.55; }
 }
 
-/* --- Corner Links --- */
-.corner-links {
-  position: fixed;
-  bottom: 1.25rem;
-  right: 1.25rem;
-  display: flex;
-  gap: 0.6rem;
-  z-index: 999;
-}
-.corner-links a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  color: var(--muted);
-  transition: color 0.2s var(--ease);
-}
-.corner-links img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-
 /* --- Responsive --- */
 @media (max-width: 768px) {
-  .nav-links, .nav-search { display: none; }
+  /* Phone: the logo, Sell and the menu button. The menu opens the search and
+     the account links on their own rows inside the header. */
+  .nav { padding: 0 1rem; gap: 0.75rem; }
+  .nav-search, .nav-links { display: none; }
+  .nav-sell { height: 40px; padding: 0 1.1rem 0 0.85rem; }
   .nav-toggle { display: block; }
-  /* The open menu wraps the links and search onto their own rows inside the nav. */
   .nav.open {
     height: auto;
     flex-wrap: wrap;
     padding-bottom: 1rem;
-    background: rgba(255, 255, 255, 0.98);
-    border-bottom-color: var(--border);
     box-shadow: var(--shadow-float);
   }
-  .nav.open .nav-logo { line-height: 68px; }
-  .nav.open .nav-links {
-    display: flex;
-    flex-direction: column;
-    flex-basis: 100%;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
+  .nav.open .nav-logo { min-height: var(--nav-h); }
+  .nav.open .nav-search { display: flex; order: 3; flex-basis: 100%; max-width: none; }
+  .nav.open .nav-links { display: flex; order: 4; flex-basis: 100%; flex-direction: column; align-items: stretch; }
+  .nav.open .nav-links a { padding: 0 0.5rem; }
+  .nav.open .nav-links .nav-login { justify-content: center; }
+  .cat-bar ul {
+    padding: 0.35rem 1rem;
+    /* A soft right edge says the row scrolls. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
   }
-  .nav.open .nav-links a { display: block; padding: 0.6rem 1rem; }
-  .nav.open .nav-search { display: block; flex-basis: 100%; margin-left: 0; }
-  .nav.open .nav-search-input,
-  .nav.open .nav-search-input:focus { width: 100%; }
-
-  /* The links sit at the end of each page here instead of floating over
-     listing photos and the map */
-  .corner-links {
-    position: static;
-    justify-content: center;
-    padding: 1.5rem 0 2rem;
-  }
+  .site-footer-inner { padding: 2rem 1rem; }
 
   .how-steps { grid-template-columns: 1fr; gap: 1rem; }
   .profile-header { flex-direction: column; gap: 1rem; text-align: center; }
@@ -1483,6 +1557,19 @@ h3 { font-size: 1.05rem; }
   .results-list { padding: 1.25rem 1rem 4rem; }
   .listings-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem 0.75rem; }
   .form-actions { flex-direction: column; }
+}
+
+/* Under laptop width the area shows as its pin alone, so the search field keeps
+   its room; the link keeps the name for screen readers. */
+@media (max-width: 1100px) {
+  .nav-area-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* iOS Safari zooms the page into any text field under 16px. */
@@ -1508,6 +1595,11 @@ a:focus-visible { color: var(--coral-ink); }
 .inbox-row:focus-visible { background: var(--white); }
 .thread-listing:focus-visible, .pay-choice:focus-visible { border-color: var(--ink); }
 .nav-links a:not(.active):focus-visible { color: var(--ink); background: var(--paper-dark); }
+.nav-area:focus-visible { color: var(--ink); background: var(--white); }
+.cat-bar a:not([aria-current]):focus-visible { color: var(--ink); background: var(--paper); }
+.cat-bar a[aria-current]:focus-visible { color: var(--white); }
+.site-footer a:focus-visible { color: var(--coral); }
+.footer-social a:focus-visible { color: var(--white); }
 .detail-back:focus-visible { color: var(--ink); }
 .seller a:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
 .listing-card:focus-visible { color: var(--ink); outline-offset: 6px; }
@@ -1518,7 +1610,7 @@ a:focus-visible { color: var(--coral-ink); }
 .btn-danger:focus-visible { background: #FDF0F0; border-color: #C0392B; color: #C0392B; }
 .demo-btn:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
 .profile-tab:focus-visible { color: var(--ink); }
-.corner-links a:focus-visible { color: var(--ink); }
+
 .dropzone-input:focus-visible + .dropzone-label { border-color: var(--muted); background: var(--white); }
 .gallery-thumb:focus-visible { opacity: 1; }
 
@@ -1527,6 +1619,11 @@ a:focus-visible { color: var(--coral-ink); }
   .inbox-row:hover { background: var(--white); }
   .thread-listing:hover, .pay-choice:hover { border-color: var(--ink); }
   .nav-links a:not(.active):hover { color: var(--ink); background: var(--paper-dark); }
+  .nav-area:hover { color: var(--ink); background: var(--white); }
+  .cat-bar a:not([aria-current]):hover { color: var(--ink); background: var(--paper); }
+  .cat-bar a[aria-current]:hover { color: var(--white); }
+  .site-footer a:hover { color: var(--coral); }
+  .footer-social a:hover { color: var(--white); }
   .detail-back:hover { color: var(--ink); }
   .seller a:hover { color: var(--ink); text-decoration-color: currentColor; }
   .listing-card:hover { color: var(--ink); }
@@ -1538,21 +1635,20 @@ a:focus-visible { color: var(--coral-ink); }
   .btn-danger:hover { background: #FDF0F0; border-color: #C0392B; color: #C0392B; }
   .demo-btn:not(:disabled):hover { color: var(--ink); text-decoration-color: currentColor; }
   .profile-tab:hover { color: var(--ink); }
-  .corner-links a:hover { color: var(--ink); }
   .dropzone-label:hover { border-color: var(--muted); background: var(--white); }
   .gallery-thumb:hover { opacity: 1; }
   ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 }
 
-/* Rhino home link: on hover the rhino turns ink like the LinkedIn and
+/* Rhino home link: on hover the rhino turns white like the LinkedIn and
    GitHub icons beside it, and grazes (the head dips, chews twice and comes
    back up, the same move as on alextong.me). The graze is the <animate>
    inside the path, started from JS on mouse hover only and skipped for
    reduced motion. Keyboard focus gets the colour only. */
 .rhino-link path { transition: fill 0.2s var(--ease); }
-.rhino-link:focus-visible path { fill: var(--ink); }
+.rhino-link:focus-visible path { fill: var(--white); }
 @media (hover: hover) and (pointer: fine) {
-  .rhino-link:hover path { fill: var(--ink); }
+  .rhino-link:hover path { fill: var(--white); }
 }
 
 /* --- Reduced motion: no entrances, no smooth scrolling, no pulsing --- */
