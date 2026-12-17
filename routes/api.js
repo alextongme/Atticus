@@ -217,6 +217,110 @@ async function findListings(db, filter, near) {
   return found.map(l => ({ ...l, distance: Math.round(l.distance) }));
 }
 
+// --- Search ---
+// GET /listings/search: what is for sale, filtered, sorted and a page at a
+// time. ?q matches the title or the description; ?category and ?condition
+// take one key each; ?min and ?max bound the price (both included); ?near
+// with ?within keeps to a distance; ?sort is nearest (needs ?near), newest,
+// price-asc or price-desc; ?page counts from 1.
+const PAGE_SIZE = 24;
+const MAX_PAGE = 1000;
+const MAX_QUERY = 100;
+const SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  'price-asc': { price: 1, _id: 1 },
+  'price-desc': { price: -1, _id: -1 },
+};
+
+// Returns { error }, or { search } with every parameter checked.
+function readSearch(query) {
+  // ?q=a&q=b arrives as a list and ?q[a]=b as an object: each must be one string.
+  for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page']) {
+    if (query[name] !== undefined && typeof query[name] !== 'string') {
+      return { error: name === 'q' ? 'Send one search term' : `Send one ${name}` };
+    }
+  }
+  const { near, error } = readNear(query);
+  if (error) return { error };
+  const search = { near, q: (query.q || '').trim(), page: 1 };
+  if (search.q.length > MAX_QUERY) return { error: `Search for up to ${MAX_QUERY} characters` };
+
+  if (!isBlank(query.category)) {
+    if (!CATEGORIES.includes(query.category)) return { error: 'Pick one of the categories' };
+    search.category = query.category;
+  }
+  if (!isBlank(query.condition)) {
+    if (!CONDITIONS.includes(query.condition)) return { error: 'Pick one of the conditions' };
+    search.condition = query.condition;
+  }
+  for (const name of ['min', 'max']) {
+    if (isBlank(query[name])) continue;
+    const price = toNumber(query[name]);
+    if (!Number.isFinite(price) || price < 0) return { error: `${name} must be a price, 0 or more` };
+    search[name] = price;
+  }
+  if (search.min !== undefined && search.max !== undefined && search.min > search.max) {
+    return { error: 'min must not be above max' };
+  }
+
+  search.sort = query.sort || (near ? 'nearest' : 'newest');
+  if (search.sort === 'nearest' && !near) return { error: 'Sorting by nearest needs near' };
+  if (search.sort !== 'nearest' && !SORTS[search.sort]) {
+    return { error: 'sort must be nearest, newest, price-asc or price-desc' };
+  }
+
+  if (!isBlank(query.page)) {
+    const page = toNumber(query.page);
+    if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
+      return { error: `page must be a whole number from 1 to ${MAX_PAGE}` };
+    }
+    search.page = page;
+  }
+  return { search };
+}
+
+// Add the search's own conditions to the listings a visitor may see.
+function searchFilter(filter, search) {
+  const narrowed = { ...filter };
+  if (search.q) {
+    const pattern = { $regex: search.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    // `filter` may hold its own $or (the visitor's sandbox), so this one goes under $and.
+    narrowed.$and = [{ $or: [{ title: pattern }, { description: pattern }] }];
+  }
+  if (search.category) narrowed.category = search.category;
+  if (search.condition) narrowed.condition = search.condition;
+  if (search.min !== undefined || search.max !== undefined) {
+    narrowed.price = {};
+    if (search.min !== undefined) narrowed.price.$gte = search.min;
+    if (search.max !== undefined) narrowed.price.$lte = search.max;
+  }
+  return narrowed;
+}
+
+// One page of the listings a filter lets through, and how many there are in all.
+async function searchListings(db, filter, search) {
+  const listings = db.collection('listings');
+  const skip = (search.page - 1) * PAGE_SIZE;
+  if (!search.near) {
+    const [page, total] = await Promise.all([
+      listings.find(filter).sort(SORTS[search.sort]).skip(skip).limit(PAGE_SIZE).toArray(),
+      listings.countDocuments(filter),
+    ]);
+    return { listings: page, total };
+  }
+  const geoNear = { near: search.near.point, key: 'location', distanceField: 'distance', spherical: true, query: filter };
+  if (search.near.within) geoNear.maxDistance = search.near.within;
+  const sorted = search.sort === 'nearest' ? [] : [{ $sort: SORTS[search.sort] }];
+  const [page, counted] = await Promise.all([
+    listings.aggregate([{ $geoNear: geoNear }, ...sorted, { $skip: skip }, { $limit: PAGE_SIZE }]).toArray(),
+    listings.aggregate([{ $geoNear: geoNear }, { $count: 'total' }]).toArray(),
+  ]);
+  return {
+    listings: page.map(l => ({ ...l, distance: Math.round(l.distance) })),
+    total: counted.length ? counted[0].total : 0,
+  };
+}
+
 // --- What a listing shows ---
 // A seller's email and phone stay on their account: buyers reach them through
 // messages. Listings stopped copying them on 2026-12-17; this also hides them
@@ -419,22 +523,18 @@ router.get('/listings', async (req, res) => {
 
 router.get('/listings/search', async (req, res) => {
   try {
-    const q = req.query.q || '';
-    // ?q=a&q=b arrives as a list, not a string.
-    if (typeof q !== 'string') {
-      return res.status(400).json({ error: 'Send one search term' });
-    }
-    const { near, error } = readNear(req.query);
+    const { search, error } = readSearch(req.query);
     if (error) return res.status(400).json({ error });
     const db = await getDB();
     const deals = await dealsFor(db, req.session);
-    const filter = forSale(visibleListings(req.session), deals);
-    if (q) {
-      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.title = { $regex: escaped, $options: 'i' };
-    }
-    const listings = await findListings(db, filter, near);
-    res.json(await listingsForVisitors(db, listings, deals));
+    const filter = searchFilter(forSale(visibleListings(req.session), deals), search);
+    const { listings, total } = await searchListings(db, filter, search);
+    res.json({
+      listings: await listingsForVisitors(db, listings, deals),
+      total,
+      page: search.page,
+      pageSize: PAGE_SIZE,
+    });
   } catch (err) {
     res.status(500).json({ error: 'Search failed' });
   }

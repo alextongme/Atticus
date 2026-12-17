@@ -59,9 +59,9 @@ async function signedInUser() {
 
 // A seed listing from one of the sample sellers, with its asking price.
 async function sampleListing(request, title) {
-  const { body } = await request('GET', '/api/listings/search?q=' + encodeURIComponent(title));
-  assert.ok(body.length, `no listing matching ${title}`);
-  return body[0];
+  const { listings } = (await request('GET', '/api/listings/search?q=' + encodeURIComponent(title))).body;
+  assert.ok(listings.length, `no listing matching ${title}`);
+  return listings[0];
 }
 
 const last = thread => thread.messages[thread.messages.length - 1];
@@ -71,7 +71,7 @@ test('the demo account is called Mike Demo, on its profile and as a seller', asy
   assert.equal(user.name, 'Mike Demo');
 
   const { body } = await client()('GET', '/api/listings/search?q=macbook');
-  assert.equal(body[0].sellerName, 'Mike Demo');
+  assert.equal(body.listings[0].sellerName, 'Mike Demo');
 });
 
 test('the demo inbox opens with two buyer conversations, one unread', async () => {
@@ -249,7 +249,7 @@ test('an agreed price marks a seed listing pending for that buyer only, and payi
   await request('POST', `/api/conversations/${body._id}/payment`, { method: 'cash' });
   assert.equal(await statusIn(request, listing._id), 'sold');
   assert.ok(!(await inBrowse(request, listing._id)));
-  const search = (await request('GET', '/api/listings/search?q=macbook')).body;
+  const search = (await request('GET', '/api/listings/search?q=macbook')).body.listings;
   assert.ok(!search.some(l => l._id === listing._id));
   // The thread goes on: the buyer can still write to the seller.
   assert.equal((await request('POST', `/api/listings/${listing._id}/messages`, { body: 'On my way' })).status, 201);

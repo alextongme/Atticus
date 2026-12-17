@@ -202,6 +202,13 @@ runs in the browser, and the API returns every listing in one answer.
 - The in-memory store (`lib/memoryDb.js`) needs sort, skip and limit added to match the driver. Add
   indexes on status, category, price and createdAt in `lib/dbConnect.js`.
 - "Under $50" on the home page becomes a real query.
+*Done 2026-12-17.* `GET /api/listings/search` takes q, category, condition, min, max, near and within,
+sort and page, and answers `{ listings, total, page, pageSize }`. `GET /api/listings` still answers the
+plain list it always did; the app no longer calls it. The page has a filter bar (price from and to,
+condition, sort; search adds a category menu, browse keeps the category bar), and every filter goes in the
+address. My calls: Newest is the default sort, so the list never reorders itself when the location
+arrives; "Nearest" asks for it. Search's category chips are gone, replaced by the menu. "Under $50" is
+$49.99 or less, cheapest first, and its "See all" opens browse with that filter.
 
 **2.5 Neighbourhood names and a search radius.** "Park Slope" in the mockup is a placeholder; the sample
 listings sit across New York.

@@ -624,6 +624,10 @@ function offerBanner(l) {
   '</div></div>';
 }
 
+// Each home row shows ten; "Under $50" is a price of $49.99 or less.
+var HOME_ROW = 10;
+var UNDER_FIFTY = 49.99;
+
 function homeRow(id, title, seeAll) {
   return '<section class="home-row" aria-labelledby="' + id + 'Title">' +
     '<div class="home-row-head"><h2 id="' + id + 'Title">' + title + '</h2>' +
@@ -650,7 +654,7 @@ function homePage() {
         '</section>' +
         homeRow('justListed', 'Just listed near you', '#/browse') +
         '<div id="offerSlot"></div>' +
-        homeRow('underFifty', 'Under $50', '#/browse') +
+        homeRow('underFifty', 'Under $50', '#/browse?max=' + UNDER_FIFTY + '&sort=price-asc') +
       '</div>' +
     '</div>',
     async function() {
@@ -666,20 +670,23 @@ function homePage() {
         });
       }
 
-      var listings;
-      try { listings = await API.getListings(); }
-      catch (err) {
+      var latest, under;
+      try {
+        var found = await Promise.all([
+          API.searchListings({ sort: 'newest' }),
+          API.searchListings({ max: UNDER_FIFTY, sort: 'price-asc' }),
+        ]);
+        latest = found[0].listings; under = found[1].listings;
+      } catch (err) {
         $('#justListed').innerHTML = '<div class="empty"><p>Could not load listings.</p></div>';
         $('#justListed').removeAttribute('aria-busy');
         $('#underFifty').closest('.home-row').remove();
         return;
       }
 
-      var newest = listings.slice().sort(function(a, b) {
-        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-      }).slice(0, 10);
-      var cheap = listings.filter(function(l) { return Number(l.price) < 50; })
-        .sort(function(a, b) { return Number(a.price) - Number(b.price); }).slice(0, 10);
+      var newest = latest.slice(0, HOME_ROW);
+      var cheap = under.slice(0, HOME_ROW);
+      var listings = newest.concat(cheap);
 
       function fill(id, items, emptyText) {
         var grid = $('#' + id);
@@ -692,7 +699,7 @@ function homePage() {
       if (cheap.length) fill('underFifty', cheap);
       else $('#underFifty').closest('.home-row').remove();
 
-      var featured = offerListing(listings);
+      var featured = offerListing(latest);
       if (featured) {
         $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
         $('#offerForm').addEventListener('submit', function(e) {
@@ -810,88 +817,151 @@ function signupPage() {
   );
 }
 
+// --- Filters (browse and search) ---
+var SORT_LABELS = {
+  newest: 'Newest',
+  nearest: 'Nearest',
+  'price-asc': 'Price: low to high',
+  'price-desc': 'Price: high to low',
+};
+
+function priceParam(value) {
+  var n = Number(value);
+  return value !== undefined && value !== null && String(value).trim() !== '' && isFinite(n) && n >= 0 ? String(n) : '';
+}
+
+// The filters in the address (?cat=home&max=50&sort=price-asc), checked.
+function readFilters(query) {
+  var f = {
+    cat: CATEGORIES[query.cat] ? query.cat : '',
+    condition: CONDITIONS[query.condition] ? query.condition : '',
+    min: priceParam(query.min),
+    max: priceParam(query.max),
+    sort: SORT_LABELS[query.sort] ? query.sort : 'newest',
+  };
+  if (f.min && f.max && Number(f.min) > Number(f.max)) f.max = '';
+  return f;
+}
+
+function filtersSet(f) { return !!(f.cat || f.condition || f.min || f.max); }
+
+// The address for a results page: the search word, then the filters. Newest
+// is the default sort, so it stays out of the address.
+function resultsHash(path, f, q) {
+  var sp = new URLSearchParams();
+  if (q !== undefined) sp.set('q', q);
+  ['cat', 'min', 'max', 'condition', 'sort'].forEach(function(k) {
+    if (f[k] && !(k === 'sort' && f[k] === 'newest')) sp.set(k, f[k]);
+  });
+  var tail = sp.toString();
+  return '#' + path + (tail ? '?' + tail : '');
+}
+
+// Price from and to, condition and sort; search adds the category, which on
+// browse is the category bar.
+function filtersHtml(f, withCategory) {
+  return '<form class="filters" id="filters" aria-label="Filter and sort">' +
+    (withCategory
+      ? '<label class="filter"><span class="filter-label">Category</span>' +
+          '<select class="form-select" name="cat">' + selectOptions(CATEGORIES, 'All', f.cat) + '</select></label>'
+      : '') +
+    '<fieldset class="filter filter-price"><legend class="filter-label">Price</legend>' +
+      '<input class="form-input" name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="From" aria-label="Lowest price" value="' + escapeHtml(f.min) + '">' +
+      '<span aria-hidden="true">to</span>' +
+      '<input class="form-input" name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="To" aria-label="Highest price" value="' + escapeHtml(f.max) + '">' +
+    '</fieldset>' +
+    '<label class="filter"><span class="filter-label">Condition</span>' +
+      '<select class="form-select" name="condition">' + selectOptions(CONDITIONS, 'Any', f.condition) + '</select></label>' +
+    '<label class="filter"><span class="filter-label">Sort</span>' +
+      '<select class="form-select" name="sort">' +
+        Object.keys(SORT_LABELS).map(function(k) {
+          return '<option value="' + k + '"' + (f.sort === k ? ' selected' : '') + '>' + SORT_LABELS[k] + '</option>';
+        }).join('') +
+      '</select></label>' +
+    '<button type="submit" class="visually-hidden">Apply</button>' +
+  '</form>';
+}
+
 // Browse and search share one layout: cards in a column, the map beside them
 // (stacked above them on narrow screens), pills on the map tied to the cards.
-// opts: active, loadingTitle, load(near), title(count, categoryLabel), emptyHtml, errorText
-// load() gets every result; load(near) the ones nearest a point, from the server.
+// The server filters, sorts and pages; "Load more" adds the next page of cards
+// and their pills.
+// opts: active, path ('/browse' or '/search'), q (search only), query (the
+// address's filters), navCat (browse only: the category bar is the filter),
+// loadingTitle, title(total, categoryLabel), emptyHtml, errorText
 function resultsPage(opts) {
+  var f = readFilters(opts.query || {});
+  var onBrowse = opts.navCat !== undefined;
   render(
-    '<div class="page">' + navbar(opts.active, opts.navCat) +
+    '<div class="page">' + navbar(opts.active, onBrowse ? f.cat : undefined) +
       '<div class="results-layout">' +
         '<section class="results-list" aria-labelledby="resultsTitle">' +
-          '<h1 id="resultsTitle" class="results-title">' + opts.loadingTitle + '</h1>' +
-          '<div id="chips" class="chips" role="group" aria-label="Filter by category"></div>' +
+          '<h1 id="resultsTitle" class="results-title" aria-live="polite">' + opts.loadingTitle + '</h1>' +
+          filtersHtml(f, !onBrowse) +
           '<div id="grid" class="listings-grid" aria-busy="true">' + skeletonCards(6) + '</div>' +
+          '<div id="more" class="load-more"></div>' +
         '</section>' +
         '<div class="results-map"><div id="map" class="map-container"></div></div>' +
       '</div>' +
     '</div>',
-    async function() {
-      var listings;
-      try { listings = await opts.load(); }
-      catch (err) {
-        $('#grid').innerHTML = '<div class="empty"><p>' + opts.errorText + '</p></div>';
-        $('#grid').removeAttribute('aria-busy');
-        return;
-      }
-
+    function() {
       var grid = $('#grid');
       var title = $('#resultsTitle');
-      var cat = opts.cat || '';
-      var inCat = function(l) { return !cat || l.category === cat; };
-      grid.innerHTML = listings.length
-        ? listings.map(listingCard).join('') + '<p class="empty" id="catEmpty" hidden></p>'
-        : opts.emptyHtml;
-      grid.removeAttribute('aria-busy');
-      bindSaveButtons(grid);
-      // Show only the listings in `cat`; the map follows with shown[].
-      function showCat() {
-        var count = 0;
-        listings.forEach(function(l) {
-          var show = inCat(l);
-          var card = grid.querySelector('[data-id="' + l._id + '"]');
-          if (card) card.hidden = !show;
-          if (show) count++;
-          if (l._id in shown) shown[l._id] = show;
-        });
-        title.textContent = opts.title(count, cat ? categoryLabel(cat) : '');
-        var none = $('#catEmpty');
-        if (none) {
-          none.hidden = count > 0;
-          none.textContent = 'Nothing in ' + categoryLabel(cat) + ' yet.';
-        }
-      }
+      var more = $('#more');
+      var form = $('#filters');
 
-      // Map: one price pill per listing, fitted to wherever the listings are.
+      // Map: one price pill per listing loaded, fitted to wherever they are.
       // Pills that would land on top of each other merge into one ("$85 +3"),
       // worked out again on every zoom; clicking a merged pill zooms in on it.
       var map = baseMap('map', { scrollWheelZoom: true });
       var markers = {};
       var byId = {};
-      var shown = {};   // listings the category filter lets through
       var groupOf = {}; // listing id -> the merged pill it is inside, if any
-      var activeId = null; // the listing whose pill was clicked, kept pink through regroups
+      var activeId = null; // the listing whose pill was clicked, kept coral through regroups
       var groups = L.layerGroup().addTo(map);
-      listings.forEach(function(l) {
-        if (!hasCoords(l)) return;
-        byId[l._id] = l;
-        shown[l._id] = inCat(l);
-        markers[l._id] = priceMarker(l).on('click', function() { markCard(l._id); });
-      });
-      var shownIds = function() {
-        return Object.keys(markers).filter(function(id) { return shown[id]; });
-      };
-      var shownMarkers = function() {
-        return shownIds().map(function(id) { return markers[id]; });
-      };
+
+      var loaded = [];   // the cards on the page, in order
+      var total = 0;     // how many match in all
+      var page = 1;
+      var loc = null;    // the person's location, once known
+      var request = 0;   // the newest load; an older answer that comes late is dropped
+      var locating = getLocation();
+
+      // Any move the person makes (a drag, a zoom, a pill) stops the location
+      // fix from moving the map; the page's own fits don't count.
+      var moved = false;
+      var fitting = false;
+      map.on('movestart', function() { if (!fitting) moved = true; });
+      function fit(run) { fitting = true; try { run(); } finally { fitting = false; } }
+
+      function searchParams(extra) {
+        var p = { q: opts.q, category: f.cat, condition: f.condition, min: f.min, max: f.max, sort: f.sort, page: page };
+        if (f.sort === 'nearest') p.near = { lat: loc.lat, lng: loc.lng };
+        for (var k in extra) p[k] = extra[k];
+        return p;
+      }
+
+      function addMarkers(list) {
+        list.forEach(function(l) {
+          if (!hasCoords(l) || markers[l._id]) return;
+          byId[l._id] = l;
+          markers[l._id] = priceMarker(l).on('click', function() { markCard(l._id); });
+        });
+      }
+
+      function resetMarkers(list) {
+        Object.keys(markers).forEach(function(id) { map.removeLayer(markers[id]); });
+        groups.clearLayers();
+        markers = {}; byId = {}; groupOf = {}; activeId = null;
+        addMarkers(list);
+      }
 
       function regroup() {
         // A merged pill opened from the keyboard is about to be removed: hand focus to the map.
         var hadFocus = map.getContainer().contains(document.activeElement);
         groups.clearLayers();
         groupOf = {};
-        Object.keys(markers).forEach(function(id) { if (!shown[id]) map.removeLayer(markers[id]); });
-        var ids = shownIds();
+        var ids = Object.keys(markers);
         var points = {};
         ids.forEach(function(id) { points[id] = map.latLngToLayerPoint(markers[id].getLatLng()); });
         var merge = map.getZoom() < GROUP_MAX_ZOOM;
@@ -919,6 +989,7 @@ function resultsPage(opts) {
         if (active) active.classList.add('is-active');
         if (hadFocus && !map.getContainer().contains(document.activeElement)) map.getContainer().focus();
       }
+      map.on('zoomend', regroup);
 
       // Zoom in on a merged pill: as far as it takes for its pills to come apart,
       // but never so far that some of them leave the map. A group spread wide
@@ -938,41 +1009,136 @@ function resultsPage(opts) {
         map.fitBounds(L.latLngBounds(latlngs), { padding: [60, 60], maxZoom: zoom });
       }
 
-      showCat();
-      fitToMarkers(map, shownMarkers());
-      regroup();
-      map.on('zoomend', regroup);
+      function showTitle() {
+        title.textContent = opts.title(total, f.cat ? categoryLabel(f.cat) : '');
+      }
 
-      // Any move from here on is the person's (a drag, a zoom, a pill or a
-      // category), and the location fix must not undo it.
-      var moved = false;
-      map.on('movestart', function() { moved = true; });
+      function showMore() {
+        more.innerHTML = loaded.length < total
+          ? '<p class="load-more-count">Showing ' + loaded.length + ' of ' + total + '</p>' +
+            '<button type="button" class="btn btn-outline" id="loadMore">Load more</button>'
+          : '';
+      }
 
-      // Location never blocks the first paint. When it does arrive, show it,
-      // and zoom in on the listings nearest it. Someone far from every listing
-      // keeps the full view rather than an empty map.
-      getLocation().then(function(loc) {
-        if (loc.fallback || currentMap !== map) return;
-        showWalks(grid, listings, loc);
-        L.circleMarker([loc.lat, loc.lng], {
-          radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
-        }).addTo(map);
-        if (!shownIds().length) { map.setView([loc.lat, loc.lng], 12); return; }
-        if (moved) return;
-        return opts.load({ lat: loc.lat, lng: loc.lng, within: NEAR_METERS, limit: NEAR_COUNT }).then(function(nearest) {
-          if (moved || currentMap !== map) return;
-          var near = nearest
-            .filter(function(l) { return markers[l._id] && shown[l._id]; })
-            .map(function(l) { return markers[l._id].getLatLng(); });
-          if (!near.length) return;
-          var split = window.matchMedia('(min-width: 1024px)').matches;
-          map.fitBounds(L.latLngBounds([L.latLng(loc.lat, loc.lng)].concat(near)), {
-            paddingTopLeft: [40, 40], paddingBottomRight: [40, split ? 88 : 24], maxZoom: 15,
-          });
+      function walks(list) { if (loc && !loc.fallback) showWalks(grid, list, loc); }
+
+      // The first page for the filters as they stand. Replaces the cards and pills.
+      async function load() {
+        var mine = ++request;
+        page = 1;
+        grid.setAttribute('aria-busy', 'true');
+        grid.innerHTML = skeletonCards(6);
+        more.innerHTML = '';
+        var res;
+        try {
+          if (f.sort === 'nearest' && !loc) loc = await locating;
+          res = await API.searchListings(searchParams());
+        } catch (err) {
+          if (mine !== request) return;
+          grid.innerHTML = '<div class="empty"><p>' + opts.errorText + '</p></div>';
+          grid.removeAttribute('aria-busy');
+          return;
+        }
+        if (mine !== request || currentMap !== map) return;
+        loaded = res.listings;
+        total = res.total;
+        grid.innerHTML = loaded.length
+          ? loaded.map(listingCard).join('')
+          : filtersSet(f)
+            ? emptyState('Nothing here matches these filters.', '<button type="button" class="btn btn-outline" id="clearFilters">Clear filters</button>')
+            : opts.emptyHtml;
+        grid.removeAttribute('aria-busy');
+        resetMarkers(loaded);
+        fit(function() { fitToMarkers(map, Object.keys(markers).map(function(id) { return markers[id]; })); });
+        regroup();
+        showTitle();
+        showMore();
+        walks(loaded);
+      }
+
+      // The next page, added under the cards already there.
+      async function loadMore() {
+        var mine = request;
+        var btn = $('#loadMore');
+        btn.disabled = true; btn.textContent = 'Loading...';
+        var res;
+        try { res = await API.searchListings(searchParams({ page: page + 1 })); }
+        catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false; btn.textContent = 'Load more';
+          return;
+        }
+        if (mine !== request || currentMap !== map) return;
+        page++;
+        total = res.total;
+        // A listing posted meanwhile shifts the pages by one: skip any repeat.
+        var seen = {};
+        loaded.forEach(function(l) { seen[l._id] = true; });
+        var fresh = res.listings.filter(function(l) { return !seen[l._id]; });
+        loaded = loaded.concat(fresh);
+        grid.insertAdjacentHTML('beforeend', fresh.map(listingCard).join(''));
+        addMarkers(fresh);
+        regroup();
+        showTitle();
+        showMore();
+        walks(fresh);
+        var first = fresh[0] && grid.querySelector('[data-id="' + fresh[0]._id + '"] .card-link');
+        if (first) first.focus();
+      }
+
+      // A change to any filter: the address follows (so a reload or a shared
+      // link keeps it), then the first page loads again.
+      function apply() {
+        history.replaceState(null, '', resultsHash(opts.path, f, opts.q));
+        load();
+      }
+
+      function readForm() {
+        if (form.cat) f.cat = form.cat.value;
+        f.condition = form.condition.value;
+        f.sort = form.sort.value;
+        f.min = priceParam(form.min.value);
+        f.max = priceParam(form.max.value);
+        if (f.min && f.max && Number(f.min) > Number(f.max)) {
+          var low = f.max; f.max = f.min; f.min = low;
+          form.min.value = f.min; form.max.value = f.max;
+        }
+      }
+
+      function markBar() {
+        $$('.cat-bar a').forEach(function(link) {
+          if (onBrowse && link.dataset.cat === f.cat) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
         });
-      }).catch(function() {
-        // No nearby list: the map keeps the full view.
+      }
+
+      form.addEventListener('change', function() { readForm(); apply(); });
+      form.addEventListener('submit', function(e) { e.preventDefault(); readForm(); apply(); });
+
+      grid.addEventListener('click', function(e) {
+        if (!e.target.closest('#clearFilters')) return;
+        f.cat = ''; f.condition = ''; f.min = ''; f.max = '';
+        form.reset();
+        if (form.cat) form.cat.value = '';
+        form.condition.value = ''; form.min.value = ''; form.max.value = '';
+        form.sort.value = f.sort;
+        markBar();
+        apply();
       });
+      more.addEventListener('click', function(e) { if (e.target.closest('#loadMore')) loadMore(); });
+
+      // Browse: the category bar is the filter. A click filters in place and
+      // keeps the map. A click meant for a new tab goes through.
+      if (onBrowse) {
+        $('.cat-bar').addEventListener('click', function(e) {
+          var a = e.target.closest('a[data-cat]');
+          if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          f.cat = a.dataset.cat;
+          markBar();
+          apply();
+        });
+      }
 
       // A listing's pill is its own, or the merged pill it is inside.
       function pillMarker(id) { return groupOf[id] || markers[id]; }
@@ -998,59 +1164,50 @@ function resultsPage(opts) {
         card.querySelector('.card-link').focus({ preventScroll: true });
       }
 
-      // focusin/focusout bubble from the link and the heart inside the card.
-      $$('.listing-card').forEach(function(card) {
-        var id = card.dataset.id;
-        card.addEventListener('mouseenter', function() { setHover(id, true); });
-        card.addEventListener('mouseleave', function() { setHover(id, false); });
-        card.addEventListener('focusin', function() { setHover(id, true); });
-        card.addEventListener('focusout', function(e) { if (!card.contains(e.relatedTarget)) setHover(id, false); });
-      });
-
-      function setCat(next) {
-        cat = next;
-        showCat();
-        fitToMarkers(map, shownMarkers());
-        regroup();
+      // Hovering or focusing a card lights its pill. Delegated, so cards added
+      // by "Load more" work too; focus moves between a card's link and heart.
+      function cardHover(e, on) {
+        var card = e.target.closest('.listing-card');
+        if (card && !card.contains(e.relatedTarget)) setHover(card.dataset.id, on);
       }
+      grid.addEventListener('mouseover', function(e) { cardHover(e, true); });
+      grid.addEventListener('mouseout', function(e) { cardHover(e, false); });
+      grid.addEventListener('focusin', function(e) { cardHover(e, true); });
+      grid.addEventListener('focusout', function(e) { cardHover(e, false); });
+      bindSaveButtons(grid);
 
-      // Browse: the category bar is the filter. A click filters in place and
-      // keeps the map; the address follows, so a reload or a shared link keeps
-      // the category. No hashchange fires. A click meant for a new tab goes through.
-      if (opts.navCat !== undefined) {
-        $('.cat-bar').addEventListener('click', function(e) {
-          var a = e.target.closest('a[data-cat]');
-          if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          setCat(a.dataset.cat);
-          history.replaceState(null, '', '#/browse' + (cat ? '?cat=' + encodeURIComponent(cat) : ''));
-          $$('.cat-bar a').forEach(function(link) {
-            if (link.dataset.cat === cat) link.setAttribute('aria-current', 'page');
-            else link.removeAttribute('aria-current');
+      load();
+
+      // Location never blocks the first paint (unless sorting by nearest).
+      // When it arrives, show it and walk times, and zoom in on the listings
+      // nearest it. Someone far from every listing keeps the full view.
+      locating.then(function(where) {
+        if (currentMap !== map) return;
+        if (!loc) loc = where;
+        if (where.fallback) return;
+        walks(loaded);
+        L.circleMarker([where.lat, where.lng], {
+          radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
+        }).addTo(map);
+        if (moved) return;
+        if (!Object.keys(markers).length) { fit(function() { map.setView([where.lat, where.lng], 12); }); return; }
+        return API.searchListings(searchParams({
+          near: { lat: where.lat, lng: where.lng, within: NEAR_METERS }, sort: 'nearest', page: 1,
+        })).then(function(res) {
+          if (moved || currentMap !== map) return;
+          var near = res.listings.slice(0, NEAR_COUNT)
+            .filter(function(l) { return markers[l._id]; })
+            .map(function(l) { return markers[l._id].getLatLng(); });
+          if (!near.length) return;
+          var split = window.matchMedia('(min-width: 1024px)').matches;
+          fit(function() {
+            map.fitBounds(L.latLngBounds([L.latLng(where.lat, where.lng)].concat(near)), {
+              paddingTopLeft: [40, 40], paddingBottomRight: [40, split ? 88 : 24], maxZoom: 15,
+            });
           });
         });
-        return;
-      }
-
-      // Search: chips, from the categories these results actually have. The
-      // category bar's links go to browse.
-      var present = {};
-      listings.forEach(function(l) { present[l.category] = true; });
-      var cats = Object.keys(CATEGORIES).filter(function(k) { return present[k]; })
-        .concat(Object.keys(present).filter(function(k) { return !CATEGORIES[k]; }));
-      if (cats.length < 2) return;
-
-      var chips = $('#chips');
-      chips.innerHTML = [''].concat(cats).map(function(k) {
-        return '<button type="button" class="chip" data-cat="' + escapeHtml(k) + '" aria-pressed="' + (k === cat) + '">' +
-          escapeHtml(k ? categoryLabel(k) : 'All') + '</button>';
-      }).join('');
-
-      chips.addEventListener('click', function(e) {
-        var chip = e.target.closest('.chip');
-        if (!chip) return;
-        chips.querySelectorAll('.chip').forEach(function(c) { c.setAttribute('aria-pressed', String(c === chip)); });
-        setCat(chip.dataset.cat);
+      }).catch(function() {
+        // No nearby list: the map keeps the full view.
       });
     }
   );
@@ -1063,10 +1220,10 @@ function browsePage(params, query) {
   var cat = query && CATEGORIES[query.cat] ? query.cat : '';
   resultsPage({
     active: 'browse',
-    cat: cat,
+    path: '/browse',
+    query: query || {},
     navCat: cat,
     loadingTitle: 'Listings',
-    load: function(near) { return API.getListings(near); },
     title: function(n, cat) { return plural(n, 'listing') + (cat ? ' in ' + cat : ''); },
     emptyHtml: emptyState('No listings yet. Be the first to sell something!', '<a href="#/sell" class="btn btn-coral">Sell something</a>'),
     errorText: 'Could not load listings.',
@@ -1077,8 +1234,10 @@ function searchPage(params, query) {
   var q = query.q || '';
   resultsPage({
     active: 'browse',
+    path: '/search',
+    q: q,
+    query: query,
     loadingTitle: 'Results for “' + escapeHtml(q) + '”',
-    load: function(near) { return API.searchListings(q, near); },
     title: function(n, cat) { return plural(n, 'result') + ' for “' + q + '”' + (cat ? ' in ' + cat : ''); },
     emptyHtml: emptyState('No results for “' + escapeHtml(q) + '”. Try another word, or browse everything.', '<a href="#/browse" class="btn btn-outline">Browse listings</a>'),
     errorText: 'Search failed. Please try again.',
