@@ -43,13 +43,106 @@ function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// A burst of square paper scraps from `el` when an offer is sent
+// (canvas-confetti, vendored in /js/vendor). It draws on its own canvas with
+// useWorker off: the library's default makes a worker from a blob URL, which
+// the site's Content-Security-Policy does not allow. Skipped under reduced
+// motion; the canvas goes once the scraps have landed. The canvas sits on
+// <body>, so it keeps falling while the router moves on to the conversation.
+function paperBurst(el) {
+  if (!window.confetti || prefersReducedMotion()) return;
+  var canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+  document.body.appendChild(canvas);
+  var r = el.getBoundingClientRect();
+  var fire = window.confetti.create(canvas, { resize: true, useWorker: false });
+  var done = fire({
+    particleCount: 90, spread: 75, startVelocity: 38, ticks: 220, scalar: 1.1,
+    shapes: ['square'],
+    colors: ['#F48FAA', '#D2637F', '#DCE8D2', '#8DBE74', '#2B1F2E', '#FFFFFF'],
+    origin: { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight },
+    disableForReducedMotion: true
+  });
+  Promise.resolve(done).then(function() { canvas.remove(); });
+}
+
+// Escape hides the tooltips (WCAG 1.4.13) until the pointer moves or focus moves on.
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') document.documentElement.classList.add('tips-off');
+});
+['pointermove', 'focusin'].forEach(function(type) {
+  document.addEventListener(type, function() { document.documentElement.classList.remove('tips-off'); });
+});
+
 // --- Map ---
 var NYC = { lat: 40.7128, lng: -74.006 };
 var currentMap = null;
 function destroyMap() { if (currentMap) { currentMap.remove(); currentMap = null; } }
 
-// OpenStreetMap tiles in their own colours. CARTO's keyless Positron tiles were
-// the plan, but they now come back watermarked "API key required".
+// The base map is OpenFreeMap's vector tiles (free, no key) in the site's own
+// colours: /map-style.json, written by map-style-gen.py. MapLibre GL draws them
+// inside Leaflet through MapLibre's Leaflet layer, so the price tags, circles
+// and pins stay Leaflet. MapLibre is fetched only when a page first shows a
+// map; its CSP build runs its worker from our own origin, because the Content
+// Security Policy refuses the blob worker the default build makes. Without
+// WebGL, or if MapLibre fails to load, OpenStreetMap's own tiles stand in.
+var MAPLIBRE_FILES = [
+  ['https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css', 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK'],
+  ['https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl-csp.js', 'sha384-F6/1wM9d/3JIfP0V/KiOfX2G+aMWTo7I3vxwyiyk2ODjb3kmCzDn+q+cBieUbRYX'],
+  ['https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js', 'sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS'],
+];
+var maplibreLoad = null;
+
+function loadPinned(url, integrity) {
+  return new Promise(function(resolve, reject) {
+    var css = /\.css$/.test(url);
+    var el = document.createElement(css ? 'link' : 'script');
+    if (css) { el.rel = 'stylesheet'; el.href = url; } else { el.src = url; }
+    el.integrity = integrity;
+    el.crossOrigin = 'anonymous';
+    el.addEventListener('load', resolve);
+    el.addEventListener('error', reject);
+    document.head.appendChild(el);
+  });
+}
+
+function loadMaplibre() {
+  if (!maplibreLoad) {
+    // The Leaflet layer reads the maplibregl global, so it loads last.
+    maplibreLoad = Promise.all([loadPinned.apply(null, MAPLIBRE_FILES[0]), loadPinned.apply(null, MAPLIBRE_FILES[1])])
+      .then(function() {
+        maplibregl.setWorkerUrl('/js/vendor/maplibre-gl-csp-worker-5.24.2.js');
+        return loadPinned.apply(null, MAPLIBRE_FILES[2]);
+      });
+    maplibreLoad.catch(function() { maplibreLoad = null; });
+  }
+  return maplibreLoad;
+}
+
+function hasWebGL() {
+  try {
+    var canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch (err) { return false; }
+}
+
+function addBaseLayer(map) {
+  function osmTiles() {
+    if (currentMap !== map) return;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '\u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+  }
+  if (!hasWebGL()) { osmTiles(); return; }
+  loadMaplibre().then(function() {
+    // The page may have moved on (and removed this map) while MapLibre loaded.
+    if (currentMap !== map) return;
+    L.maplibreGL({ style: '/map-style.json' }).addTo(map);
+  }).catch(osmTiles);
+}
+
 function baseMap(id, options) {
   var motion = prefersReducedMotion()
     ? { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }
@@ -57,12 +150,8 @@ function baseMap(id, options) {
   var map = L.map(id, Object.assign({ attributionControl: false }, motion, options));
   // Bottom left, so the corner links at the bottom right never cover it.
   L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '\u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    className: 'map-tiles',
-    maxZoom: 19,
-  }).addTo(map);
   currentMap = map;
+  addBaseLayer(map);
   return map;
 }
 
@@ -248,7 +337,7 @@ Router.prototype._match = function(pattern, path) {
 var footerHtml =
   '<footer class="site-footer"><div class="site-footer-inner">' +
     '<div class="footer-brand">' +
-      '<a href="#/" class="footer-logo"><img src="/images/atticus-head.svg" alt="" width="36" height="36">Atticus</a>' +
+      '<a href="#/" class="footer-logo"><img src="/images/atticus-head-live.svg" alt="" width="36" height="36">Atticus</a>' +
       '<p class="footer-line">Meet in public. Pay when it is in your hands.</p>' +
     '</div>' +
     '<nav class="footer-links" aria-label="Footer">' +
@@ -257,13 +346,13 @@ var footerHtml =
       '<a href="#/about">About</a>' +
     '</nav>' +
     '<div class="footer-social">' +
-      '<a href="https://alextong.me/?utm_source=github&amp;utm_medium=bio&amp;utm_campaign=evergreen&amp;utm_content=footer" target="_blank" rel="noopener" aria-label="Alex Tong" class="rhino-link">' +
+      '<a href="https://alextong.me/?utm_source=github&amp;utm_medium=bio&amp;utm_campaign=evergreen&amp;utm_content=footer" target="_blank" rel="noopener" aria-label="Alex Tong" data-tip="alextong.me" class="rhino-link">' +
         '<svg width="28" height="28" viewBox="-20 -117 450 450" aria-hidden="true" focusable="false"><path fill="#EF5B2A" fill-rule="evenodd" d="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"><animate attributeName="d" dur="1.6s" begin="indefinite" calcMode="spline" keyTimes="0;.25;.37;.49;.61;.73;1" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1" values="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"/></path></svg>' +
       '</a>' +
-      '<a href="https://www.linkedin.com/in/alextongme" target="_blank" rel="noopener" aria-label="LinkedIn">' +
+      '<a href="https://www.linkedin.com/in/alextongme" target="_blank" rel="noopener" aria-label="LinkedIn" data-tip="LinkedIn">' +
         '<svg width="28" height="28" viewBox="-2 -2 28 28" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 4.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>' +
       '</a>' +
-      '<a href="https://github.com/alextongme" target="_blank" rel="noopener" aria-label="GitHub">' +
+      '<a href="https://github.com/alextongme" target="_blank" rel="noopener" aria-label="GitHub" data-tip="GitHub">' +
         '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>' +
       '</a>' +
     '</div>' +
@@ -388,7 +477,7 @@ function navbar(active, cat) {
     return '<li><a href="' + href + '"' + (active === key ? ' class="active" aria-current="page"' : '') + '>' + html + '</a></li>';
   }
   return '<header class="nav">' +
-    '<a href="#/" class="nav-logo"><img src="/images/atticus-head.svg" alt="" width="36" height="36">Atticus</a>' +
+    '<a href="#/" class="nav-logo"><img src="/images/atticus-head-live.svg" alt="" width="36" height="36">Atticus</a>' +
     '<form class="nav-search" role="search">' +
       '<label class="visually-hidden" for="navSearch">Search listings</label>' +
       '<svg class="nav-search-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
@@ -512,7 +601,7 @@ document.addEventListener('submit', function(e) {
 
 // Atticus, the mascot, sits in every "nothing here yet" state and on not-found.
 function emptyState(text, actionHtml) {
-  return '<div class="empty"><img class="empty-cat" src="/images/atticus-cat.svg" alt="" width="96" height="120">' +
+  return '<div class="empty"><img class="empty-cat" src="/images/atticus-cat-live.svg" alt="" width="96" height="120">' +
     '<p>' + text + '</p>' + (actionHtml || '') + '</div>';
 }
 
@@ -539,6 +628,21 @@ var STATUS_LABELS = { pending: 'Pending', sold: 'Sold' };
 function statusBadge(l) {
   var label = STATUS_LABELS[l.status];
   return label ? '<span class="status-badge is-' + l.status + '">' + label + '</span>' : '';
+}
+
+// The pink tag on a listing its seller pays to feature, while it is still for
+// sale (a pending or sold badge takes the same corner).
+function featuredTag(l, className) {
+  return l.featured && (!l.status || l.status === 'available')
+    ? '<span class="' + className + '">Featured</span>' : '';
+}
+
+// The plans on the feature page: days, and the price in dollars. The server
+// keeps the same list (FEATURE_PLANS in routes/api.js).
+var FEATURE_PLANS = [{ days: 1, price: 2 }, { days: 7, price: 5 }, { days: 30, price: 15 }];
+
+function shortDate(d) {
+  return new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 // "was $750" after a price that has dropped.
@@ -569,13 +673,13 @@ function listingCard(l) {
 
   return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
     '<div class="card-sheet folded">' +
-      '<div class="card-media">' + imgHtml + statusBadge(l) +
+      '<div class="card-media">' + imgHtml + statusBadge(l) + featuredTag(l, 'card-featured') +
         (CONDITIONS[l.condition] ? '<span class="card-condition">' + CONDITIONS[l.condition] + '</span>' : '') +
       '</div>' +
       '<div class="card-body">' +
         '<div class="card-top">' +
           '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + '</span>' +
-          '<button type="button" class="card-save" aria-pressed="' + isSaved(l) + '" aria-label="Save ' + escapeHtml(l.title) + '">' +
+          '<button type="button" class="card-save" aria-pressed="' + isSaved(l) + '" data-tip="' + (isSaved(l) ? 'Saved' : 'Save') + '" aria-label="Save ' + escapeHtml(l.title) + '">' +
             '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg>' +
           '</button>' +
         '</div>' +
@@ -596,6 +700,18 @@ function bindSaveButtons(root) {
     var id = btn.closest('.listing-card').dataset.id;
     var on = btn.getAttribute('aria-pressed') !== 'true';
     btn.setAttribute('aria-pressed', String(on));
+    btn.dataset.tip = on ? 'Saved' : 'Save';
+    if (on) {
+      // Restart the pop even on a quick second save (reading offsetWidth makes
+      // the browser drop the old animation before the class goes back on).
+      btn.classList.remove('pop');
+      void btn.offsetWidth;
+      btn.classList.add('pop');
+      btn.addEventListener('animationend', function done(ev) {
+        if (ev.animationName !== 'heartBurst') return; // the burst ends last
+        btn.classList.remove('pop'); btn.removeEventListener('animationend', done);
+      });
+    }
     btn.dataset.busy = 'true';
     try {
       await (on ? API.addFavorite(id) : API.removeFavorite(id));
@@ -605,6 +721,7 @@ function bindSaveButtons(root) {
       showToast(on ? 'Added to favorites' : 'Removed from favorites');
     } catch (err) {
       btn.setAttribute('aria-pressed', String(!on));
+      btn.dataset.tip = on ? 'Save' : 'Saved';
       showToast(err.message, 'error');
     } finally {
       delete btn.dataset.busy;
@@ -748,18 +865,59 @@ function shortTitle(title) {
   return String(title).split(/\s*[,(—–]\s*/)[0];
 }
 
-// The banner's listing: the Chesterfield sofa when it is there (the hero
-// picture's $650), else the most watched listing with a photo. Never the
-// person's own.
-function offerListing(listings) {
-  var others = listings.filter(function(l) {
-    return l.images && l.images.length && (!l.status || l.status === 'available') &&
-      !(state.user && l.sellerId === state.user._id);
+// Atticus on the hero reacts: hovering him swishes his tail fast and flicks his
+// ear, clicking makes him hop (see .home-hero-cat in styles.css). The <img>
+// shows at once; the same SVG is then put inline so the page CSS can reach his
+// parts (.tail, .ear, .eyes). Everything but his shadow goes in one group,
+// .cat-body, so he hops off the shadow instead of taking it with him.
+function petCat(button) {
+  if (!button) return;
+  fetch('/images/atticus-cat-live.svg')
+    .then(function(res) { return res.ok ? res.text() : null; })
+    .then(function(text) {
+      if (!text || !button.isConnected) return;
+      var svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+      if (svg.nodeName !== 'svg') return;
+      svg.removeAttribute('role');
+      svg.removeAttribute('aria-label');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      var body = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      body.setAttribute('class', 'cat-body');
+      Array.from(svg.children).forEach(function(child) {
+        if (child.nodeName !== 'style' && child.nodeName !== 'ellipse') body.appendChild(child);
+      });
+      svg.appendChild(body);
+      button.replaceChildren(document.importNode(svg, true));
+    })
+    .catch(function() {});
+  button.addEventListener('click', function() {
+    // Taking the class off and reading layout restarts the hop on every click.
+    button.classList.remove('is-petted');
+    void button.offsetWidth;
+    button.classList.add('is-petted');
   });
-  return others.find(function(l) { return /chesterfield/i.test(l.title); }) ||
-    others.slice().sort(function(a, b) {
-      return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
-    })[0];
+  button.addEventListener('animationend', function(e) {
+    if (e.animationName === 'catHop') button.classList.remove('is-petted');
+  });
+}
+
+// The banner's listing: one a seller is paying to feature, picked at random so
+// they take turns (the seed keeps the Chesterfield sofa, the hero picture's
+// $650, featured). With none, the most watched listing with a photo. Never the
+// person's own, since the banner asks for an offer on it.
+function offerListing(listings, featured) {
+  function others(list) {
+    return list.filter(function(l) {
+      return l.images && l.images.length && (!l.status || l.status === 'available') &&
+        !(state.user && l.sellerId === state.user._id);
+    });
+  }
+  var paid = others(featured);
+  if (paid.length) return paid[Math.floor(Math.random() * paid.length)];
+  return others(listings).sort(function(a, b) {
+    return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
+  })[0];
 }
 
 function offerBanner(l) {
@@ -767,7 +925,9 @@ function offerBanner(l) {
   return '<div class="offer-banner-wrap"><div class="offer-banner folded">' +
     '<img class="offer-banner-photo" src="' + escapeHtml(l.images[0]) + '" alt="" width="300" height="224" loading="lazy">' +
     '<div class="offer-banner-text">' +
-      '<p class="offer-banner-kicker">Open to offers</p>' +
+      (l.featured
+        ? '<p class="offer-banner-kicker"><span class="status-badge is-featured">Featured</span> Open to offers</p>'
+        : '<p class="offer-banner-kicker">Open to offers</p>') +
       '<h2 id="offerTitle">Make an offer</h2>' +
       '<a class="offer-banner-title" href="#/listing/' + l._id + '">' + escapeHtml(l.title) + '</a>' +
       '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(placeLabel(l)) + '</p>' +
@@ -782,7 +942,7 @@ function offerBanner(l) {
         '<p class="receipt-row receipt-pay"><label for="offerAmount">YOU PAY</label>' +
           '<span class="receipt-input">$<input id="offerAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="' + suggested + '.00"></span></p>' +
         '<hr class="receipt-rule">' +
-        '<button type="submit" class="receipt-send">SEND OFFER</button>' +
+        '<button type="submit" class="receipt-send folded">SEND OFFER</button>' +
         '<p class="receipt-foot" data-pickup-for="' + l._id + '">PICK UP IN PERSON</p>' +
       '</div>' +
       '<div class="receipt-tear" aria-hidden="true"></div>' +
@@ -808,15 +968,22 @@ function homePage() {
       '<div class="home">' +
         '<section class="home-hero">' +
           '<div class="home-hero-text">' +
-            '<h1>Unfold your<br>neighborhood.</h1>' +
+            // The last word turns over (closet, garage, neighborhood) once; see .hero-word.
+            '<h1><span class="visually-hidden">Unfold your neighborhood.</span>' +
+              '<span aria-hidden="true">Unfold your<br><span class="hero-word"><span>closet.</span><span>garage.</span><span>neighborhood.</span></span></span></h1>' +
             '<p class="home-hero-sub">Buy and sell with people a short walk away.</p>' +
             '<a class="home-hero-link" href="#/browse">Open the map' +
               '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>' +
             (state.user ? '' : '<button type="button" class="demo-btn" id="heroDemo">or look around with a sample account</button>') +
           '</div>' +
           // TODO(graphics): a more realistic hero from an image model; see "Graphics to do" in docs/plan/README.md.
-          '<img class="home-hero-art" src="/images/hero-map.webp" width="1440" height="560" fetchpriority="high" ' +
-            'alt="A folded paper map of the neighborhood with origami houses, a paper plane, price tags of $70, $110, $650 and $180, and Atticus, a black paper cat, sitting on it">' +
+          // Atticus is a separate, moving picture laid over the map (see .home-hero-cat).
+          '<div class="home-hero-art">' +
+            '<img class="home-hero-map" src="/images/hero-map.webp" width="1440" height="560" fetchpriority="high" ' +
+              'alt="A folded paper map of the neighborhood with origami houses, a paper plane, price tags of $70, $110, $650 and $180, and Atticus, a black paper cat, sitting on it">' +
+            '<button type="button" class="home-hero-cat" id="heroCat" aria-label="Pet Atticus">' +
+              '<img src="/images/atticus-cat-live.svg" alt="" width="240" height="300"></button>' +
+          '</div>' +
         '</section>' +
         homeRow('justListed', 'Just listed near you', '#/browse') +
         '<div id="offerSlot"></div>' +
@@ -824,6 +991,7 @@ function homePage() {
       '</div>' +
     '</div>',
     async function() {
+      petCat($('#heroCat'));
       var demo = $('#heroDemo');
       if (demo) {
         demo.addEventListener('click', async function() {
@@ -836,13 +1004,15 @@ function homePage() {
         });
       }
 
-      var latest, under;
+      var latest, under, paid;
       try {
         var found = await Promise.all([
           API.searchListings({ sort: 'newest' }),
           API.searchListings({ max: UNDER_FIFTY, sort: 'price-asc' }),
+          // The banner does without featured listings if they fail to load.
+          API.searchListings({ featured: 1 }).catch(function() { return { listings: [] }; }),
         ]);
-        latest = found[0].listings; under = found[1].listings;
+        latest = found[0].listings; under = found[1].listings; paid = found[2].listings;
       } catch (err) {
         $('#justListed').innerHTML = '<div class="empty"><p>Could not load listings.</p></div>';
         $('#justListed').removeAttribute('aria-busy');
@@ -865,7 +1035,7 @@ function homePage() {
       if (cheap.length) fill('underFifty', cheap);
       else $('#underFifty').closest('.home-row').remove();
 
-      var featured = offerListing(latest);
+      var featured = offerListing(latest, paid);
       if (featured) {
         $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
         // Signed in, the offer goes straight to the seller and opens the
@@ -881,6 +1051,7 @@ function homePage() {
           btn.disabled = true; btn.textContent = 'SENDING...';
           try {
             var thread = await API.offerOnListing(this.dataset.id, amount);
+            paperBurst(btn);
             router.navigate('/messages/' + thread._id);
           } catch (err) {
             showToast(err.message, 'error');
@@ -909,7 +1080,7 @@ function loginPage(params, query) {
   render(
     '<div class="page auth-page">' +
       '<div class="auth-sheet paper"><div class="auth-card folded">' +
-        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
+        '<img class="auth-cat" src="/images/atticus-head-live.svg" alt="" width="52" height="52">' +
         '<h1>Welcome back</h1>' +
         '<p class="subtitle">Log in to your Atticus account</p>' +
         '<div class="auth-error" id="authError"></div>' +
@@ -959,7 +1130,7 @@ function signupPage(params, query) {
   render(
     '<div class="page auth-page">' +
       '<div class="auth-sheet paper"><div class="auth-card folded">' +
-        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
+        '<img class="auth-cat" src="/images/atticus-head-live.svg" alt="" width="52" height="52">' +
         '<h1>Create your account</h1>' +
         '<p class="subtitle">Join Atticus to buy and sell near you. It is free.</p>' +
         '<div class="auth-error" id="authError"></div>' +
@@ -1505,7 +1676,9 @@ function listingDetailPage(params, query) {
           sold: 'This is your listing. It has sold, and it no longer shows in browse or search.',
         };
         var contact = mine
-          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) + '</p>' +
+          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) +
+              (l.featured && !sold ? ' It is featured until ' + escapeHtml(shortDate(l.featuredUntil)) + '.' : '') + '</p>' +
+            (sold ? '' : '<a href="#/feature/' + l._id + '" class="btn btn-coral btn-block">' + (l.featured ? 'Feature it for longer' : 'Feature this listing') + '</a>') +
             '<a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>' +
             (sold
               ? '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="available">Put back on sale</button>'
@@ -1540,7 +1713,7 @@ function listingDetailPage(params, query) {
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) +
                 (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + '</p>' +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + featuredTag(l, 'status-badge is-featured') + '</p>' +
               '<p class="detail-place" id="detailPlace"' + (l.neighborhood ? '' : ' hidden') + '>' + PIN_ICON +
                 '<span>' + escapeHtml(l.neighborhood || '') + '</span></p>' +
               contact +
@@ -1605,6 +1778,7 @@ function listingDetailPage(params, query) {
             btn.disabled = true; btn.textContent = 'Sending...';
             try {
               var thread = await API.offerOnListing(l._id, this.amount.value);
+              paperBurst(btn);
               router.navigate('/messages/' + thread._id);
             } catch (err) {
               showToast(err.message, 'error');
@@ -1879,22 +2053,99 @@ function photoTilesHtml(photos) {
       '<img src="' + escapeHtml(p.src || p.url) + '" alt="Photo ' + n + (i === 0 ? ', the cover' : '') + '">' +
       (i === 0 ? '<span class="photo-tile-cover">Cover</span>' : '') +
       '<span class="photo-tile-actions">' +
-        '<button type="button" data-photo-move="-1" data-index="' + i + '" aria-label="Move photo ' + n + ' earlier"' + (i === 0 ? ' disabled' : '') + '>' +
+        '<button type="button" data-photo-move="-1" data-index="' + i + '" aria-label="Move photo ' + n + ' earlier" data-tip="Move earlier"' + (i === 0 ? ' disabled' : '') + '>' +
           '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
-        '<button type="button" data-photo-move="1" data-index="' + i + '" aria-label="Move photo ' + n + ' later"' + (i === photos.length - 1 ? ' disabled' : '') + '>' +
+        '<button type="button" data-photo-move="1" data-index="' + i + '" aria-label="Move photo ' + n + ' later" data-tip="Move later"' + (i === photos.length - 1 ? ' disabled' : '') + '>' +
           '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
-        '<button type="button" data-photo-remove data-index="' + i + '" aria-label="Remove photo ' + n + '">' +
+        '<button type="button" data-photo-remove data-index="' + i + '" aria-label="Remove photo ' + n + '" data-tip="Remove">' +
           '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
       '</span>' +
     '</li>';
   }).join('');
 }
 
+// Featuring a listing: the seller picks how long and "pays" on a receipt. It
+// is a demo, so there is no card to enter and nothing is charged; the receipt
+// says so. Paying throws paper scraps and goes back to the listing.
+var featurePage = requireAuth(function(params) {
+  render(
+    '<div class="page">' + navbar() +
+      '<section class="form-page"><div class="container paper"><div class="feature-page" id="featureContent">' +
+        '<div class="loader" role="status"><span class="visually-hidden">Loading the listing</span></div>' +
+      '</div></div></section>' +
+    '</div>',
+    async function() {
+      var box = $('#featureContent');
+      var l;
+      try { l = await API.getListing(params.id); } catch (err) {
+        box.innerHTML = emptyState('Could not load this listing.'); return;
+      }
+      if (l.sellerId !== state.user._id || l.status === 'sold') {
+        box.innerHTML = emptyState(l.status === 'sold' ? 'A sold listing cannot be featured.' : 'Only the seller can feature a listing.');
+        return;
+      }
+      var chosen = 7;
+      box.innerHTML =
+        '<div class="feature-intro">' +
+          '<h1>Feature your listing</h1>' +
+          '<p class="subtitle">A featured listing wears a pink Featured tag wherever it shows, and takes turns in the big banner on the home page.</p>' +
+          (l.featured ? '<p class="feature-now">Featured until ' + escapeHtml(shortDate(l.featuredUntil)) + '. More days add on from then.</p>' : '') +
+          '<a class="feature-item" href="#/listing/' + l._id + '">' +
+            (l.images && l.images.length ? '<img src="' + escapeHtml(l.images[0]) + '" alt="" width="96" height="72">' : '') +
+            '<span><strong>' + escapeHtml(l.title) + '</strong><br>' + escapeHtml(formatPrice(l.price)) + '</span></a>' +
+        '</div>' +
+        '<form class="receipt" id="featureForm" novalidate>' +
+          '<div class="receipt-body">' +
+            '<h2 class="receipt-title">FEATURE IT</h2>' +
+            '<hr class="receipt-rule">' +
+            '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(l.title)) + '</span></p>' +
+            '<fieldset class="feature-plans"><legend>HOW LONG</legend>' +
+              FEATURE_PLANS.map(function(p) {
+                return '<label class="feature-plan"><input type="radio" name="days" value="' + p.days + '"' + (p.days === chosen ? ' checked' : '') + '>' +
+                  '<span>' + plural(p.days, 'day').toUpperCase() + '</span><span>' + receiptMoney(p.price) + '</span></label>';
+              }).join('') +
+            '</fieldset>' +
+            '<hr class="receipt-rule">' +
+            '<p class="receipt-row receipt-total"><span>TOTAL</span><span id="featureTotal"></span></p>' +
+            '<button type="submit" class="receipt-send folded" id="featurePay"></button>' +
+            '<p class="receipt-foot">DEMO: NO CARD, NOTHING IS CHARGED</p>' +
+          '</div>' +
+          '<div class="receipt-tear" aria-hidden="true"></div>' +
+        '</form>';
+
+      var form = $('#featureForm');
+      var pay = $('#featurePay');
+      function showTotal() {
+        var plan = FEATURE_PLANS.find(function(p) { return p.days === chosen; });
+        $('#featureTotal').textContent = receiptMoney(plan.price);
+        pay.textContent = 'PAY ' + receiptMoney(plan.price);
+      }
+      showTotal();
+      form.addEventListener('change', function(e) {
+        if (e.target.name === 'days') { chosen = Number(e.target.value); showTotal(); }
+      });
+      form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        pay.disabled = true;
+        try {
+          var done = await API.featureListing(l._id, chosen);
+          paperBurst(pay);
+          showToast('Featured until ' + shortDate(done.listing.featuredUntil));
+          setTimeout(function() { router.navigate('/listing/' + l._id); }, 900);
+        } catch (err) {
+          showToast(err.message, 'error');
+          pay.disabled = false;
+        }
+      });
+    }
+  );
+});
+
 var editPage = requireAuth(function(params) {
   render(
     '<div class="page">' + navbar() +
       '<section class="form-page"><div class="container paper"><div class="card form-card folded" id="editContent">' +
-        '<div class="loader"></div>' +
+        '<div class="loader" role="status"><span class="visually-hidden">Loading the listing</span></div>' +
       '</div></div></section>' +
     '</div>',
     async function() {
@@ -2700,7 +2951,7 @@ function aboutPage() {
     '<div class="page">' + navbar('about') +
       '<section class="about-page"><div class="container">' +
         '<div class="about-intro">' +
-          '<img class="about-cat" src="/images/atticus-cat.svg" alt="Atticus, a black cat folded from paper" width="160" height="200">' +
+          '<img class="about-cat" src="/images/atticus-cat-live.svg" alt="Atticus, a black cat folded from paper" width="160" height="200">' +
           '<div>' +
             '<h1>About Atticus</h1>' +
             '<p class="lead">Atticus is a marketplace for your neighborhood. Find things for sale a short walk away, ' +
@@ -2747,6 +2998,7 @@ router
   .on('/listing/:id', listingDetailPage, 'Listing')
   .on('/sell', sellPage, 'Sell')
   .on('/edit/:id', editPage, 'Edit listing')
+  .on('/feature/:id', featurePage, 'Feature your listing')
   .on('/messages', messagesPage, 'Messages')
   .on('/messages/:id', threadPage, 'Conversation')
   .on('/profile', profilePage, 'Account')

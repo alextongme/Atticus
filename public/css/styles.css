@@ -510,13 +510,48 @@ h3 { font-size: 1.05rem; }
   cursor: pointer;
 }
 .home-hero-art {
+  position: relative;
   flex: 2 1 480px;
   min-width: 0;
   width: 100%;
   max-width: 720px;
-  height: auto;
   aspect-ratio: 1440 / 560;
 }
+.home-hero-map { display: block; width: 100%; height: auto; }
+/* Atticus sits where the picture used to draw him: crease-hero-gen.py with
+   'nocat' prints this box. His shadow stays in the picture. */
+.home-hero-cat { position: absolute; left: 72.004%; top: 49.014%; width: 10.222%; height: auto; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.home-hero-cat img, .home-hero-cat svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* He is a button: hover or focus swishes his tail fast and flicks his ear
+   (the hover block near the end of the file); a click crouches, hops and lands
+   with a happy squint while his shadow shrinks under him. petCat in app.js puts
+   his SVG inline so these rules reach his parts. Reduced motion keeps him still. */
+.home-hero-cat .cat-body, .home-hero-cat ellipse { transform-box: fill-box; transform-origin: 50% 100%; }
+.home-hero-cat:focus-visible .tail { animation: catSwish 0.8s ease-in-out infinite; }
+.home-hero-cat:focus-visible .ear { animation: catFlick 1.3s ease-in-out infinite; }
+.home-hero-cat.is-petted .cat-body { animation: catHop 0.75s var(--ease); }
+.home-hero-cat.is-petted ellipse { animation: catShadow 0.75s var(--ease); }
+.home-hero-cat.is-petted .eyes { animation: catSquint 0.75s ease-in-out; }
+@keyframes catSwish { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-18deg); } }
+@keyframes catFlick {
+  0%, 55%, 100% { transform: rotate(0); }
+  65% { transform: rotate(14deg); }
+  75% { transform: rotate(-4deg); }
+  85% { transform: rotate(8deg); }
+}
+@keyframes catHop {
+  0%, 100% { transform: none; }
+  18% { transform: scale(1.1, 0.86); }
+  45% { transform: translateY(-46px) scale(0.94, 1.08); }
+  72% { transform: translateY(0) scale(1); }
+  82% { transform: scale(1.06, 0.92); }
+}
+@keyframes catShadow {
+  0%, 100% { transform: none; opacity: 0.16; }
+  45% { transform: scale(0.55); opacity: 0.08; }
+  72% { transform: none; opacity: 0.16; }
+}
+@keyframes catSquint { 0%, 100% { transform: scaleY(1); } 15%, 80% { transform: scaleY(0.2); } }
 
 .home-row { padding-bottom: 3.5rem; }
 .home-row-head {
@@ -748,6 +783,21 @@ h3 { font-size: 1.05rem; }
 }
 .status-badge.is-pending { background: var(--mint); color: var(--ink); }
 .status-badge.is-sold { background: var(--ink); color: var(--white); }
+/* Featured: a listing its seller pays to feature (see featuredTag in app.js). */
+.status-badge.is-featured { background: var(--coral); color: var(--ink); }
+.card-featured {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.15rem 0.5rem;
+  background: var(--coral);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow: 0 1px 2px rgba(43, 31, 46, 0.18);
+}
+.offer-banner-kicker .status-badge { margin-right: 0.4rem; }
 .card-media .status-badge { position: absolute; top: 0.6rem; left: 0.6rem; }
 .card-condition {
   position: absolute;
@@ -924,7 +974,7 @@ h3 { font-size: 1.05rem; }
 .price-marker:focus-visible { outline: none; }
 .price-marker:focus-visible .map-tag { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.leaflet-container { font-family: var(--font); background: var(--paper-dark); }
+.leaflet-container { font-family: var(--font); background: var(--paper); }
 .leaflet-container:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .leaflet-control-attribution { font-size: 0.68rem; }
 .leaflet-bar,
@@ -1261,14 +1311,34 @@ h3 { font-size: 1.05rem; }
 .skeleton-tabs { width: min(300px, 80%); height: 2.6rem; margin-bottom: 2rem; }
 
 /* --- Loader (edit page only) --- */
-.loader { display: flex; justify-content: center; align-items: center; padding: 4rem; }
+.loader { position: relative; display: flex; justify-content: center; align-items: center; padding: 4rem; }
+/* An open book whose right-hand page keeps turning over. ::before is the open
+   book (two white pages, an ink spine); ::after is the turning page, hinged on
+   the spine. Under reduced motion the page lies still. */
+.loader::before {
+  content: '';
+  width: 52px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(90deg, var(--white) calc(50% - 1px), var(--ink) calc(50% - 1px) calc(50% + 1px), var(--white) calc(50% + 1px));
+}
 .loader::after {
   content: '';
-  width: 32px; height: 32px;
-  border: 3px solid var(--border);
-  border-top-color: var(--coral-dark);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 30px;
+  margin-top: -15px;
+  background: var(--coral);
+  border: 2px solid var(--ink);
+  border-left: 0;
+  transform-origin: left center;
+  animation: pageTurn 1.3s var(--ease) infinite;
+}
+@keyframes pageTurn {
+  0%, 15% { transform: perspective(160px) rotateY(0); }
+  85%, 100% { transform: perspective(160px) rotateY(-180deg); }
 }
 
 /* --- Empty State --- */
@@ -1401,6 +1471,25 @@ h3 { font-size: 1.05rem; }
 .receipt-input input::-webkit-inner-spin-button,
 .receipt-input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .receipt .pay-choices { margin-top: 0; }
+
+/* The feature page: what featuring does beside a receipt to pay on. The plans
+   are radio rows on the receipt; the picked one gets an ink edge. */
+.feature-page { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2.5rem 3rem; padding: 2.5rem 0 3.5rem; }
+.feature-intro { flex: 1 1 320px; min-width: 0; }
+.feature-intro h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+.feature-intro .subtitle { margin-top: 0.5rem; max-width: 34rem; }
+.feature-now { margin-top: 1rem; font-weight: 600; }
+.feature-item { display: inline-flex; align-items: center; gap: 0.9rem; margin-top: 1.5rem; padding: 0.6rem 1rem 0.6rem 0.6rem; background: var(--white); color: var(--ink); box-shadow: var(--shadow-float); }
+.feature-item img { width: 96px; height: 72px; object-fit: cover; }
+.feature-plans { margin: 0.75rem 0 0; padding: 0; border: 0; min-width: 0; }
+.feature-plans legend { margin-bottom: 0.4rem; font-weight: 700; letter-spacing: 0.06em; }
+.feature-plan { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--border); cursor: pointer; }
+.feature-plan input { margin: 0; accent-color: var(--coral-dark); }
+.feature-plan > :last-child { margin-left: auto; }
+.feature-plan:has(:checked) { border-color: var(--ink); background: #FDF1F4; }
+.feature-plan:has(:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; }
+.feature-plan input:focus-visible { outline: none; }
+.feature-page .receipt-send { margin-top: 0.75rem; }
 .receipt .pay-choices legend { font-size: 0.9375rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .pay-choices {
   display: grid;
@@ -1744,6 +1833,90 @@ h3 { font-size: 1.05rem; }
   .photo-tile { width: calc((100% - 1.2rem) / 3); }
 }
 
+/* --- Small motions: the save heart, folds that open, the hero's word, tooltips ---
+   Each has a still version under reduced motion (the block at the end of the file
+   cuts every animation and transition short). */
+
+/* The fold's size is a registered length so it can transition: on hover or
+   focus a button's corner folds a little further down, and it dips when pressed. */
+@property --fold { syntax: '<length>'; inherits: true; initial-value: 30px; }
+.nav-sell, .receipt-send.folded {
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), --fold 0.2s var(--ease), transform 0.1s var(--ease);
+}
+.nav-sell:not(:disabled):active, .receipt-send:not(:disabled):active { transform: translateY(1px); }
+.receipt-send.folded { --fold: 12px; --fold-shade: var(--coral-dark); --fold-mid: #F7A9BD; --fold-lit: #FBD3DE; }
+
+/* Saving pops the heart: it dips, swells past full size and settles, while a
+   ring of six short strokes bursts out behind it. bindSaveButtons adds .pop when
+   a heart turns on and takes it off when the animation ends. */
+.card-save svg { position: relative; }
+.card-save::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  background: repeating-conic-gradient(from -3deg, var(--coral-dark) 0 6deg, transparent 6deg 60deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 56%, #000 57% 74%, transparent 75%);
+  mask: radial-gradient(circle, transparent 0 56%, #000 57% 74%, transparent 75%);
+  opacity: 0;
+  pointer-events: none;
+}
+.card-save.pop svg { animation: heartPop 0.45s var(--ease); }
+.card-save.pop::before { animation: heartBurst 0.5s ease-out; }
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  25% { transform: scale(0.72); }
+  60% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes heartBurst {
+  0% { opacity: 1; transform: scale(0.45); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+/* The hero's last word turns over twice, closet, garage, then stops on
+   neighborhood. The three words share one grid cell, so the line keeps the
+   widest word's size and nothing below it moves. It plays once; under reduced
+   motion it lands on "neighborhood." at once. Screen readers get the plain
+   sentence (the .visually-hidden copy in the h1). */
+.hero-word { display: inline-grid; }
+.hero-word > span { grid-area: 1 / 1; }
+.hero-word > :nth-child(1) { animation: wordOut 0.35s var(--ease) 1.3s forwards; }
+.hero-word > :nth-child(2) { animation: wordIn 0.35s var(--ease) 1.3s both, wordOut 0.35s var(--ease) 2.6s forwards; }
+.hero-word > :nth-child(3) { animation: wordIn 0.35s var(--ease) 2.6s both; }
+@keyframes wordIn { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+@keyframes wordOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-0.35em); } }
+
+/* Tooltips: a small ink label above an icon-only control, on mouse hover (the
+   hover block) and on keyboard focus. Escape hides them until the pointer
+   moves or focus changes (html.tips-off, set in app.js). On the ink footer the
+   label turns paper-coloured. */
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 30;
+  padding: 0.3rem 0.55rem;
+  background: var(--ink);
+  color: var(--white);
+  font: 600 0.75rem/1.2 var(--font);
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 3px);
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.site-footer [data-tip]::after { background: var(--paper); color: var(--ink); }
+.footer-social a, .photo-tile-actions button { position: relative; }
+[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.tips-off [data-tip]::after { opacity: 0 !important; }
+
 /* --- Animations --- */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
@@ -1850,6 +2023,7 @@ a:focus-visible { color: var(--coral-ink); }
 .detail-back:focus-visible { color: var(--ink); }
 .card-link:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .card-save:focus-visible { outline-offset: -4px; }
+.nav-sell:focus-visible, .receipt-send.folded:focus-visible { --fold: 18px; }
 .btn-coral:focus-visible { background: var(--coral-hover); color: var(--ink); }
 .btn-outline:focus-visible { border-color: var(--ink); color: var(--ink); }
 .btn-danger:focus-visible { background: #FDF0F0; border-color: #C0392B; color: #C0392B; }
@@ -1863,6 +2037,7 @@ a:focus-visible { color: var(--coral-ink); }
   a:hover { color: var(--coral-ink); }
   .inbox-row:hover { background: var(--white); }
   .thread-listing:hover, .pay-choice:hover { border-color: var(--ink); }
+  .feature-plan:hover { border-color: var(--ink); }
   .nav-links a:not(.active):hover { color: var(--ink); background: var(--paper-dark); }
   .nav-area:hover { color: var(--ink); background: var(--white); }
   .radius-choices button[aria-pressed="false"]:hover { border-color: var(--ink); }
@@ -1873,6 +2048,8 @@ a:focus-visible { color: var(--coral-ink); }
   .detail-back:hover { color: var(--ink); }
   .listing-card:hover .card-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .card-save:hover { color: var(--coral-ink); }
+  .nav-sell:not(:disabled):hover, .receipt-send.folded:not(:disabled):hover { --fold: 18px; }
+  [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
   .btn-coral:not(:disabled):hover { background: var(--coral-hover); color: var(--ink); }
   .btn-outline:not(:disabled):hover { border-color: var(--ink); color: var(--ink); }
   .btn-danger:hover { background: #FDF0F0; border-color: #C0392B; color: #C0392B; }
@@ -1880,6 +2057,8 @@ a:focus-visible { color: var(--coral-ink); }
   .profile-tab:hover { color: var(--ink); }
   .dropzone-label:hover { border-color: var(--muted); background: var(--white); }
   .gallery-thumb:hover { opacity: 1; }
+  .home-hero-cat:hover .tail { animation: catSwish 0.8s ease-in-out infinite; }
+  .home-hero-cat:hover .ear { animation: catFlick 1.3s ease-in-out infinite; }
   ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 }
 

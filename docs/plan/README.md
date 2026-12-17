@@ -313,6 +313,23 @@ from that visitor.
 account's `hiddenListings` (kept on the user and the session), which `visibleListings` leaves out
 everywhere. Signed out, Report sends you to log in.
 
+**2.15 Featured listings.** Alex, 2026-12-17: the offer banner "shud be a 'featured' listing. as if the
+seller paid the company to have it featured", with a way for sellers to feature their own; he picked a
+pretend checkout over Stripe test mode.
+*Done 2026-12-17.* `POST /api/listings/:id/feature` with 1, 7 or 30 days ($2, $5, $15, my prices) sets
+`featuredUntil`; more days add on. Nothing is charged and the receipt on `#/feature/:id` says so. Every
+listing carries `featured`; `?featured=1` on search finds them. Featured listings get a pink tag on cards and
+the listing page, and the home banner picks one at random (never your own). The seed keeps the Chesterfield
+sofa featured, buying it another week at start-up once under a day is left.
+
+**Motion and the map, 2026-12-17.** Atticus moves (tail, blink, ear) and is a button on the hero: hover
+swishes his tail, a click makes him hop. Six small motions from /ui-ideas went in with him: the save heart
+pops, the Sell and SEND OFFER folds open, a first offer throws paper scraps (canvas-confetti, vendored), the
+hero word turns closet → garage → neighborhood, icon-only controls get tooltips, and the edit page's loader
+is a book turning a page. The map is OpenFreeMap's vector tiles in Sakura colours (Alex picked a free restyle
+over Google Maps, which needs a billing account). Still owed: the share card (og-image) rendered *with* the
+cat, and the alextong.me card's clip, both when Alex says the design has settled.
+
 ## Not doing, and why
 
 - **Real payments.** The demo's rule is that no money moves.

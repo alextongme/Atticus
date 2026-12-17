@@ -1,5 +1,9 @@
 import sys
 bg = sys.argv[1] if len(sys.argv)>1 else 'transparent'
+# 'nocat' leaves Atticus out (his shadow stays): the home page lays the moving
+# cat (atticus-cat-live.svg) over the picture instead, at the box this prints.
+# The share card needs him drawn in, so render it without 'nocat'.
+nocat = len(sys.argv)>2 and sys.argv[2]=='nocat'
 W,H=720,280
 def P(pts): return ' '.join('%.1f,%.1f'%p for p in pts)
 out=[]
@@ -155,7 +159,11 @@ CAT_X, CAT_OFF, CAT_H = 556, 134, 92      # where his paws land on the map, and 
 cx_, cy_ = mp(CAT_X, CAT_OFF)
 s = CAT_H / 300.0
 raw('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="4" fill="#22281C" opacity="0.35" filter="url(#blur3)"/>' % (cx_ + 4, cy_ + 1, 80 * s * 1.1))
-raw('<g transform="translate(%.1f,%.1f) scale(%.4f)">%s</g>' % (cx_ - 120 * s, cy_ - 284 * s, s, cat_body))
+if nocat:
+    L, T = cx_ - 120 * s, cy_ - 284 * s
+    print('cat box, as %% of the picture: left %.3f%%, top %.3f%%, width %.3f%%' % (L / W * 100, T / H * 100, 240 * s / W * 100))
+else:
+    raw('<g transform="translate(%.1f,%.1f) scale(%.4f)">%s</g>' % (cx_ - 120 * s, cy_ - 284 * s, s, cat_body))
 
 # ---- paper plane
 raw('<g transform="translate(66,-2) scale(0.8)">')

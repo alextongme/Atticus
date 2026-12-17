@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 300" role="img" aria-label="Atticus, a black cat folded from paper">
+  <style>
+    .tail { transform-box: fill-box; transform-origin: 14% 100%; animation: tail 7s ease-in-out infinite; }
+    .ear { transform-box: fill-box; transform-origin: 50% 68%; animation: ear 9.3s ease-in-out 2.4s infinite; }
+    .eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 5.7s 1.2s infinite; }
+    @keyframes tail { 0%, 52%, 100% { transform: rotate(0); } 16% { transform: rotate(-10deg); } 32% { transform: rotate(6deg); } 44% { transform: rotate(-2deg); } }
+    @keyframes ear { 0%, 80%, 84%, 88%, 100% { transform: rotate(0); } 82% { transform: rotate(7deg); } 86% { transform: rotate(4deg); } }
+    @keyframes blink { 0%, 92%, 96%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+    @media (prefers-reduced-motion: reduce) { .tail, .ear, .eyes { animation: none; } }
+  </style>
+  <ellipse cx="120" cy="287" rx="80" ry="5" fill="#2B1F2E" opacity="0.16"/>
+  <g class="tail">
+  <polygon points="166,284 182,284 214,250 203,241" fill="#1C151D" stroke="#1C151D" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="203,241 214,250 223,205 211,203" fill="#2F2330" stroke="#2F2330" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="211,203 223,205 205,182" fill="#3E2E3F" stroke="#3E2E3F" stroke-width="0.8" stroke-linejoin="round"/>
+  </g>
+  <polygon points="92,134 106,156 104,214 56,236" fill="#2F2330" stroke="#2F2330" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="56,236 104,214 102,284 68,284" fill="#3E2E3F" stroke="#3E2E3F" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="148,134 134,156 136,214 184,236" fill="#181219" stroke="#181219" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="184,236 136,214 138,284 172,284" fill="#231A23" stroke="#231A23" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="92,134 148,134 120,178" fill="#271D28" stroke="#271D28" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="106,156 120,178 120,284 102,284" fill="#3A2B3C" stroke="#3A2B3C" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="134,156 120,178 120,284 138,284" fill="#211822" stroke="#211822" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="102,284 120,284 120,273 103,271" fill="#49364A" stroke="#49364A" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="138,284 120,284 120,273 137,271" fill="#2A1F2B" stroke="#2A1F2B" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="60,20 98,58 56,80" fill="#3E2E3F" stroke="#3E2E3F" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="65,37 87,58 63,70" fill="#F48FAA" stroke="#F48FAA" stroke-width="0.8" stroke-linejoin="round"/>
+  <g class="ear">
+  <polygon points="180,20 142,58 150,74 178,92 184,80" fill="#1F1720" stroke="#1F1720" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="175,37 153,58 177,70" fill="#D2637F" stroke="#D2637F" stroke-width="0.8" stroke-linejoin="round"/>
+  </g>
+  <polygon points="98,58 142,58 120,94" fill="#49364A" stroke="#49364A" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="56,80 98,58 120,94 120,142 64,114" fill="#2F2330" stroke="#2F2330" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="184,80 142,58 120,94 120,142 176,114" fill="#1C151D" stroke="#1C151D" stroke-width="0.8" stroke-linejoin="round"/>
+  <g class="eyes">
+  <polygon points="85,103 97,95 110,101 99,109" fill="#9ED25E" stroke="#9ED25E" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="155,103 143,95 130,101 141,109" fill="#9ED25E" stroke="#9ED25E" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="97,97 99.5,102 97,107.5 94.8,102" fill="#0F0B10" stroke="#0F0B10" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="143,97 145.2,102 143,107.5 140.5,102" fill="#0F0B10" stroke="#0F0B10" stroke-width="0.8" stroke-linejoin="round"/>
+  </g>
+  <polygon points="114,119 126,119 120,127" fill="#F48FAA" stroke="#F48FAA" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>

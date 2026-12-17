@@ -27,10 +27,11 @@ const API = {
   // Listings
   // One page of what is for sale: { listings, total, page, pageSize }.
   // params: q, category, condition, min, max, sort (nearest, newest,
-  // price-asc, price-desc), page, and near: { lat, lng, within (meters) }.
+  // price-asc, price-desc), page, featured (1: only featured listings), and
+  // near: { lat, lng, within (meters) }.
   searchListings(params) {
     const sp = new URLSearchParams();
-    for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page']) {
+    for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page', 'featured']) {
       const value = params[name];
       if (value !== undefined && value !== null && value !== '') sp.set(name, value);
     }
@@ -57,6 +58,8 @@ const API = {
   updateListing(id, data) { return this.request('/api/listings/' + id, { method: 'PUT', body: JSON.stringify(data) }); },
   setListingStatus(id, status) { return this.request('/api/listings/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status: status }) }); },
   deleteListing(id)       { return this.request('/api/listings/' + id, { method: 'DELETE' }); },
+  // Feature a listing of yours for 1, 7 or 30 days (a demo: nothing is charged).
+  featureListing(id, days) { return this.request('/api/listings/' + id + '/feature', { method: 'POST', body: JSON.stringify({ days: days }) }); },
 
   // A person's public page
   getUser(username)       { return this.request('/api/users/' + encodeURIComponent(username)); },

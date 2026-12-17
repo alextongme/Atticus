@@ -238,7 +238,7 @@ const SORTS = {
 // Returns { error }, or { search } with every parameter checked.
 function readSearch(query) {
   // ?q=a&q=b arrives as a list and ?q[a]=b as an object: each must be one string.
-  for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page']) {
+  for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page', 'featured']) {
     if (query[name] !== undefined && typeof query[name] !== 'string') {
       return { error: name === 'q' ? 'Send one search term' : `Send one ${name}` };
     }
@@ -264,6 +264,11 @@ function readSearch(query) {
   }
   if (search.min !== undefined && search.max !== undefined && search.min > search.max) {
     return { error: 'min must not be above max' };
+  }
+  // ?featured=1: only listings a seller is paying to feature right now.
+  if (!isBlank(query.featured)) {
+    if (query.featured !== '1') return { error: 'featured must be 1' };
+    search.featured = true;
   }
 
   search.sort = query.sort || (near ? 'nearest' : 'newest');
@@ -297,6 +302,7 @@ function searchFilter(filter, search) {
     if (search.min !== undefined) narrowed.price.$gte = search.min;
     if (search.max !== undefined) narrowed.price.$lte = search.max;
   }
+  if (search.featured) narrowed.featuredUntil = { $gt: new Date() };
   return narrowed;
 }
 
@@ -337,13 +343,21 @@ async function searchListings(db, filter, search) {
 //   (findListings, searchListings), so no answer can find the real spot.
 //   Neither GeoJSON copy leaves the server.
 function publicListing({ email, tel, location, approxLocation, ...listing }, viewerId) {
-  const shown = { ...listing, neighborhood: neighborhoodOf(listing.latitude, listing.longitude), approximate: false };
+  const shown = {
+    ...listing,
+    neighborhood: neighborhoodOf(listing.latitude, listing.longitude),
+    featured: isFeatured(listing),
+    approximate: false,
+  };
   const own = viewerId && listing.sellerId === String(viewerId);
   if (own || typeof listing.latitude !== 'number' || typeof listing.longitude !== 'number') return shown;
   Object.assign(shown, approximatePoint({ ...listing, approxLocation }), { approximate: true });
   if (typeof listing.distance === 'number') shown.distance = Math.round(listing.distance / 100) * 100;
   return shown;
 }
+
+// A listing is featured while its paid time (`featuredUntil`) lasts.
+const isFeatured = listing => listing.featuredUntil != null && new Date(listing.featuredUntil) > new Date();
 
 // Listings as one visitor sees them: seller names, each one's status for this
 // visitor (`deals` from dealsFor), and publicListing's rules.
@@ -452,6 +466,17 @@ const reviewLimit = rateLimit({
   windowMs: 15 * MINUTE, max: 30,
   message: 'You are rating very fast. Wait a few minutes and try again.',
 });
+const featureLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 20,
+  message: 'You are featuring listings very fast. Wait a few minutes and try again.',
+});
+
+// Featuring: a seller pays to tag a listing Featured and put it in the home
+// page's banner for a while. This is a demo, so no card is asked for and
+// nothing is charged; the plan sets only how long it lasts. Featuring again
+// adds the days to whatever is left. Days: price in dollars.
+const FEATURE_PLANS = { 1: 2, 7: 5, 30: 15 };
+const DAY = 24 * 60 * MINUTE;
 
 // A username or password has to be a non-empty string. Anything else (an
 // object, a list) would reach the database query or the hash as it is.
@@ -863,6 +888,32 @@ router.put('/listings/:id/status', authenticate, async (req, res) => {
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
     res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
+  } catch (err) {
+    res.status(400).json({ error: 'Invalid listing ID' });
+  }
+});
+
+router.post('/listings/:id/feature', featureLimit, authenticate, async (req, res) => {
+  const days = Number(req.body && req.body.days);
+  if (!Object.hasOwn(FEATURE_PLANS, days)) return res.status(400).json({ error: 'Pick 1, 7 or 30 days' });
+  try {
+    const db = await getDB();
+    const own = { _id: new ObjectId(req.params.id), sellerId: String(req.session.userId), sandbox: req.user.sandbox };
+    const listing = await db.collection('listings').findOne(own);
+    if (!listing) return res.status(404).json({ error: 'Listing not found or not yours' });
+    if (statusOf(listing, {}) === 'sold') return res.status(400).json({ error: 'A sold listing cannot be featured' });
+    const from = Math.max(Date.now(), isFeatured(listing) ? new Date(listing.featuredUntil).getTime() : 0);
+    const result = await db.collection('listings').findOneAndUpdate(
+      own,
+      { $set: { featuredUntil: new Date(from + days * DAY) } },
+      { returnDocument: 'after' }
+    );
+    res.json({
+      listing: publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId),
+      days,
+      price: FEATURE_PLANS[days],
+      charged: 0,
+    });
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
