@@ -249,6 +249,10 @@ comes back to the listing with the amount filled in, ready to send. Log in and s
 
 **2.8 Limits on writing.** Only sign-in is rate limited today. Add limits for posting listings, messages,
 offers and favorites with the existing `lib/rateLimit.js`.
+*Done 2026-12-17.* Per address: 20 listings an hour; 60 messages, 30 offers and 120 saves or unsaves in 15
+minutes. Both ways to send a message share one count, and both ways to make an offer share another. The
+page shows the server's message in a toast. My call: edits, status changes and deletes stay unlimited (they
+change rows that exist; they can't fill the database).
 
 --- cut line: everything above is the plan; below is optional, in order of value ---
 

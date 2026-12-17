@@ -342,3 +342,27 @@ test('an offer from the listing needs a price, a session, someone else\'s listin
   const chairs = (await demo('GET', '/api/profile')).body.listings.find(l => /Armchairs/.test(l.title));
   assert.equal((await demo('POST', `/api/listings/${chairs._id}/offers`, { amount: 5 })).status, 400);
 });
+
+// --- Limits on writing ---
+
+test('one address may send 60 messages and make 30 offers in 15 minutes, by either route', async () => {
+  const request = await signedInUser();
+  const listing = await sampleListing(request, 'Chesterfield');
+  const first = await request('POST', `/api/listings/${listing._id}/messages`, { body: 'Hi! Is this still available?' });
+  assert.equal(first.status, 201);
+  const conv = first.body._id;
+  for (let i = 1; i < 60; i++) {
+    assert.equal((await request('POST', `/api/conversations/${conv}/messages`, { body: `Question ${i}` })).status, 200);
+  }
+  const tooMany = await request('POST', `/api/conversations/${conv}/messages`, { body: 'One more' });
+  assert.equal(tooMany.status, 429);
+  assert.match(tooMany.body.error, /messages very fast/);
+  assert.equal((await request('POST', `/api/listings/${listing._id}/messages`, { body: 'And again' })).status, 429);
+
+  // Offers count apart from messages. Low offers keep the deal open.
+  for (let i = 0; i < 15; i++) {
+    assert.equal((await request('POST', `/api/listings/${listing._id}/offers`, { amount: 100 + i })).status, 201);
+    assert.equal((await request('POST', `/api/conversations/${conv}/offers`, { amount: 100 + i })).status, 200);
+  }
+  assert.equal((await request('POST', `/api/listings/${listing._id}/offers`, { amount: 120 })).status, 429);
+});

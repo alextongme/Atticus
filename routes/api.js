@@ -417,6 +417,27 @@ const authLimit = rateLimit({
   message: 'Too many sign-in attempts from your network. Wait a few minutes and try again.',
 });
 
+// Limits on writing, per address, so a script can't fill the database. Each
+// is shared by the routes that do the same thing (both ways to send a
+// message count together). Set well above what a person does by hand.
+const MINUTE = 60 * 1000;
+const listingLimit = rateLimit({
+  windowMs: 60 * MINUTE, max: 20,
+  message: 'You have posted a lot of listings this hour. Wait a while and try again.',
+});
+const messageLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 60,
+  message: 'You are sending messages very fast. Wait a few minutes and try again.',
+});
+const offerLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 30,
+  message: 'You are making offers very fast. Wait a few minutes and try again.',
+});
+const favoriteLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 120,
+  message: 'You are saving and unsaving very fast. Wait a few minutes and try again.',
+});
+
 // A username or password has to be a non-empty string. Anything else (an
 // object, a list) would reach the database query or the hash as it is.
 function isText(value) {
@@ -573,7 +594,7 @@ router.get('/listings/:id', async (req, res) => {
   }
 });
 
-router.post('/listings', authenticate, uploadImages, async (req, res) => {
+router.post('/listings', listingLimit, authenticate, uploadImages, async (req, res) => {
   let db;
   let images = [];
   try {
@@ -709,7 +730,7 @@ router.get('/profile', authenticate, async (req, res) => {
   }
 });
 
-router.post('/favorites/:id', authenticate, async (req, res) => {
+router.post('/favorites/:id', favoriteLimit, authenticate, async (req, res) => {
   try {
     const db = await getDB();
     const listing = await db.collection('listings').findOne({
@@ -733,7 +754,7 @@ router.post('/favorites/:id', authenticate, async (req, res) => {
   }
 });
 
-router.delete('/favorites/:id', authenticate, async (req, res) => {
+router.delete('/favorites/:id', favoriteLimit, authenticate, async (req, res) => {
   try {
     const listingId = new ObjectId(req.params.id); // throws on a malformed id, before any write
     const db = await getDB();
@@ -775,7 +796,7 @@ router.get('/conversations/unread', authenticate, async (req, res) => {
 });
 
 // Message a listing's seller. Starts the conversation the first time.
-router.post('/listings/:id/messages', authenticate, async (req, res) => {
+router.post('/listings/:id/messages', messageLimit, authenticate, async (req, res) => {
   try {
     const body = messages.readBody(req.body.body);
     if (!body) return res.status(400).json({ error: 'Write a message, up to 1000 characters' });
@@ -806,7 +827,7 @@ router.post('/listings/:id/messages', authenticate, async (req, res) => {
 
 // Make an offer straight from a listing: starts the conversation with the
 // offer in it (or adds it to the one already open), and the seller answers.
-router.post('/listings/:id/offers', authenticate, async (req, res) => {
+router.post('/listings/:id/offers', offerLimit, authenticate, async (req, res) => {
   try {
     const amount = messages.readAmount(req.body.amount);
     if (amount === null) return res.status(400).json({ error: 'Offer a price above $0' });
@@ -862,13 +883,13 @@ function threadAction(action) {
 
 router.get('/conversations/:id', authenticate, loadConversation, threadAction(() => {}));
 
-router.post('/conversations/:id/messages', authenticate, loadConversation, threadAction(async req => {
+router.post('/conversations/:id/messages', messageLimit, authenticate, loadConversation, threadAction(async req => {
   const body = messages.readBody(req.body.body);
   if (!body) return { error: 'Write a message, up to 1000 characters' };
   await messages.sendText(req.db, req.conv, req.me, body);
 }));
 
-router.post('/conversations/:id/offers', authenticate, loadConversation, threadAction(async req => {
+router.post('/conversations/:id/offers', offerLimit, authenticate, loadConversation, threadAction(async req => {
   const amount = messages.readAmount(req.body.amount);
   if (amount === null) return { error: 'Offer a price above $0' };
   return messages.makeOffer(req.db, req.conv, req.me, amount);
