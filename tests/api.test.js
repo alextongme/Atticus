@@ -167,6 +167,37 @@ test('GET /api/listings/:id returns 404 for an unknown id and 400 for a malforme
   assert.equal((await request('GET', '/api/listings/not-an-id')).status, 400);
 });
 
+// --- Seller contact stays private ---
+
+test('no listing answer carries a seller\'s email or phone', async () => {
+  const seller = await signedInUser();
+  const id = await createListing(seller.request, { title: 'Private lamp' });
+  const stored = await (await getDB()).collection('listings').findOne({ _id: new ObjectId(id) });
+  assert.equal(stored.email, undefined);
+  assert.equal(stored.tel, undefined);
+
+  // A row from before the change still has them; they must not leave the server.
+  const db = await getDB();
+  await db.collection('listings').updateOne({ _id: new ObjectId(id) }, { $set: { email: 'old@example.com', tel: '555-0199' } });
+  await seller.request('POST', `/api/favorites/${id}`);
+
+  const leaks = l => l.email !== undefined || l.tel !== undefined;
+  const answers = [
+    (await client()('GET', '/api/listings')).body,
+    (await client()('GET', '/api/listings/search?q=a')).body,
+    (await seller.request('GET', '/api/listings')).body,
+    [(await seller.request('GET', `/api/listings/${id}`)).body],
+    [(await seller.request('PUT', `/api/listings/${id}`, { price: 30 })).body],
+    (await seller.request('GET', '/api/profile')).body.listings,
+    (await seller.request('GET', '/api/profile')).body.favorites,
+  ];
+  for (const listings of answers) {
+    assert.ok(listings.length > 0);
+    assert.ok(!listings.some(leaks), JSON.stringify(listings.find(leaks)));
+  }
+  assert.ok(answers[2].some(l => l._id === id));
+});
+
 // --- Auth ---
 
 test('signup requires a username and a password, and rejects a taken username', async () => {

@@ -1009,7 +1009,7 @@ h3 { font-size: 1.05rem; }
 }
 .seller dt, .detail-meta dt { color: var(--muted); }
 .seller dd, .detail-meta dd { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
-.seller a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.seller-note { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted); }
 
 .detail-watchers {
   display: flex;
@@ -1562,7 +1562,6 @@ a:focus-visible { color: var(--coral-ink); }
 .site-footer a:focus-visible { color: var(--coral); }
 .footer-social a:focus-visible { color: var(--white); }
 .detail-back:focus-visible { color: var(--ink); }
-.seller a:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
 .card-link:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .card-save:focus-visible { outline-offset: -4px; }
 .chip[aria-pressed="false"]:focus-visible { background: var(--white); }
@@ -1586,7 +1585,6 @@ a:focus-visible { color: var(--coral-ink); }
   .site-footer a:hover { color: var(--coral); }
   .footer-social a:hover { color: var(--white); }
   .detail-back:hover { color: var(--ink); }
-  .seller a:hover { color: var(--ink); text-decoration-color: currentColor; }
   .listing-card:hover .card-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .card-save:hover { color: var(--coral-ink); }
   .chip[aria-pressed="false"]:hover { background: var(--white); }

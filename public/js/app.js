@@ -1118,9 +1118,8 @@ function listingDetailPage(params) {
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
-                '<div><dt>Email</dt><dd>' + (l.email ? '<a href="mailto:' + escapeHtml(l.email) + '">' + escapeHtml(l.email) + '</a>' : 'Not given') + '</dd></div>' +
-                '<div><dt>Phone</dt><dd>' + (l.tel ? '<a href="tel:' + escapeHtml(String(l.tel).replace(/[^\d+]/g, '')) + '">' + escapeHtml(l.tel) + '</a>' : 'Not given') + '</dd></div>' +
               '</dl>' +
+              (mine ? '' : '<p class="seller-note">Email and phone stay private: you talk in messages.</p>') +
               '<p class="detail-watchers"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> ' + watching + (watching === 1 ? ' person' : ' people') + ' watching</p>' +
               (located ? '<div id="detailMap" class="detail-map"></div>' : '') +
             '</aside></div>' +

@@ -213,6 +213,16 @@ async function findListings(db, filter, near) {
   return found.map(l => ({ ...l, distance: Math.round(l.distance) }));
 }
 
+// --- What a listing shows ---
+// A seller's email and phone stay on their account: buyers reach them through
+// messages. Listings stopped copying them on 2026-12-17; this also hides them
+// on any older row still holding them.
+const publicListing = ({ email, tel, ...listing }) => listing;
+
+async function listingsForVisitors(db, listings) {
+  return (await messages.withSellerNames(db, listings)).map(publicListing);
+}
+
 // --- Auth Middleware ---
 async function authenticate(req, res, next) {
   if (!req.session.userId) {
@@ -394,7 +404,7 @@ router.get('/listings', async (req, res) => {
     if (error) return res.status(400).json({ error });
     const db = await getDB();
     const listings = await findListings(db, visibleListings(req.session), near);
-    res.json(await messages.withSellerNames(db, listings));
+    res.json(await listingsForVisitors(db, listings));
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch listings' });
   }
@@ -416,7 +426,7 @@ router.get('/listings/search', async (req, res) => {
     }
     const db = await getDB();
     const listings = await findListings(db, filter, near);
-    res.json(await messages.withSellerNames(db, listings));
+    res.json(await listingsForVisitors(db, listings));
   } catch (err) {
     res.status(500).json({ error: 'Search failed' });
   }
@@ -430,8 +440,8 @@ router.get('/listings/:id', async (req, res) => {
       ...visibleListings(req.session),
     });
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    const [named] = await messages.withSellerNames(db, [listing]);
-    res.json(named);
+    const [shown] = await listingsForVisitors(db, [listing]);
+    res.json(shown);
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -464,8 +474,6 @@ router.post('/listings', authenticate, uploadImages, async (req, res) => {
       category: fields.category || 'other',
       latitude: fields.latitude === undefined ? null : fields.latitude,
       longitude: fields.longitude === undefined ? null : fields.longitude,
-      email: req.user.email,
-      tel: req.user.tel,
       images,
       favoriteUsers: [],
       createdAt: new Date(),
@@ -498,7 +506,7 @@ router.put('/listings/:id', authenticate, async (req, res) => {
       { returnDocument: 'after' }
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
-    res.json(result);
+    res.json(publicListing(result));
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -543,7 +551,7 @@ router.get('/profile', authenticate, async (req, res) => {
       : [];
 
     const { password, ...user } = req.user;
-    res.json({ user, listings, favorites: await messages.withSellerNames(db, favorites) });
+    res.json({ user, listings: listings.map(publicListing), favorites: await listingsForVisitors(db, favorites) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load profile' });
   }

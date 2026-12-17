@@ -168,6 +168,10 @@ the API returns them to anyone, and the listing page prints them (`routes/api.js
 `app.js` lines 933-934). Real marketplaces keep contact inside messages. Stop storing them on listings,
 strip them from every listing response, and replace the block on the listing page with the Message button
 and the seller's name.
+*Done 2026-12-17.* New listings and the seed no longer copy them; `publicListing()` in `routes/api.js`
+strips them from every listing answer, older rows included. The reset marker in `lib/sandbox.js` is bumped
+(`shared-data-reset-2026-12-atticus`) so the live seed is rebuilt without them. Part 2's later seed
+changes ride on the same marker, since nothing deploys until the branch is merged.
 
 **2.2 Listing status: available, pending, sold.** Today an accepted offer changes nothing on the listing.
 - Accepting an offer marks the listing Pending. Picking a way to pay, or the seller pressing "Mark as
