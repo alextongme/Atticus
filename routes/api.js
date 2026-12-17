@@ -11,7 +11,8 @@ const messages = require('../lib/messages');
 const { toPoint, withLocation, approximatePoint } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
 const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
-const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+const { CATEGORIES, CONDITIONS, REPORT_REASONS } = require('../lib/catalog');
+const { ratingOf, reviewsOf, readNote } = require('../lib/reviews');
 const { neighborhoodOf } = require('../lib/neighborhoods');
 
 const SALT_ROUNDS = 10;
@@ -375,6 +376,7 @@ async function signIn(req, user) {
   req.session.userId = String(user._id);
   req.session.sandbox = user.sandbox;
   req.session.clonedFrom = user.clonedFrom;
+  req.session.hiddenListings = user.hiddenListings || [];
   const { password, ...safeUser } = user;
   return safeUser;
 }
@@ -436,6 +438,19 @@ const offerLimit = rateLimit({
 const favoriteLimit = rateLimit({
   windowMs: 15 * MINUTE, max: 120,
   message: 'You are saving and unsaving very fast. Wait a few minutes and try again.',
+});
+// New photos on an edit add rows like a new listing does.
+const photoLimit = rateLimit({
+  windowMs: 60 * MINUTE, max: 40,
+  message: 'You have changed photos a lot this hour. Wait a while and try again.',
+});
+const reportLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 20,
+  message: 'You have sent a lot of reports. Wait a few minutes and try again.',
+});
+const reviewLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 30,
+  message: 'You are rating very fast. Wait a few minutes and try again.',
 });
 
 // A username or password has to be a non-empty string. Anything else (an
@@ -588,9 +603,80 @@ router.get('/listings/:id', async (req, res) => {
     });
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     const [shown] = await listingsForVisitors(db, [listing], req.session, await dealsFor(db, req.session));
+    const seller = ObjectId.isValid(listing.sellerId)
+      && await db.collection('users').findOne({ _id: new ObjectId(listing.sellerId) });
+    shown.sellerRating = seller ? await ratingOf(db, req.session, seller) : { average: null, count: 0 };
     res.json(shown);
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
+  }
+});
+
+// Up to six other listings in the same category, still for sale, nearest to
+// this one first (or newest, when it has no place).
+const SIMILAR = 6;
+router.get('/listings/:id/similar', async (req, res) => {
+  try {
+    let listingId;
+    try { listingId = new ObjectId(req.params.id); } catch (err) {
+      return res.status(400).json({ error: 'Invalid listing ID' });
+    }
+    const db = await getDB();
+    const listing = await db.collection('listings').findOne({ _id: listingId, ...visibleListings(req.session) });
+    if (!listing) return res.status(404).json({ error: 'Listing not found' });
+    const deals = await dealsFor(db, req.session);
+    const filter = { ...forSale(visibleListings(req.session), deals), category: listing.category };
+    const listings = db.collection('listings');
+    // One more than needed: the listing itself is among them.
+    const found = listing.approxLocation
+      ? await listings.aggregate([
+        { $geoNear: { near: listing.approxLocation, key: 'approxLocation', distanceField: 'distance', spherical: true, query: filter } },
+        { $limit: SIMILAR + 1 },
+      ]).toArray()
+      : await listings.find(filter).sort(SORTS.newest).limit(SIMILAR + 1).toArray();
+    // The distance is from the listing, not from the visitor: leave it out.
+    const others = found.filter(l => String(l._id) !== String(listing._id)).slice(0, SIMILAR)
+      .map(({ distance, ...l }) => l);
+    res.json(await listingsForVisitors(db, others, req.session, deals));
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load similar listings' });
+  }
+});
+
+// Report a listing. The report is kept, and the listing is gone for the
+// visitor who sent it, everywhere, from then on.
+const MAX_REPORT_NOTE = 500;
+router.post('/listings/:id/report', reportLimit, authenticate, async (req, res) => {
+  try {
+    const { reason } = req.body;
+    if (!REPORT_REASONS.includes(reason)) return res.status(400).json({ error: 'Pick a reason' });
+    const note = readNote(req.body.note);
+    if (note === null || note.length > MAX_REPORT_NOTE) {
+      return res.status(400).json({ error: `Keep the note to ${MAX_REPORT_NOTE} characters` });
+    }
+    let listingId;
+    try { listingId = new ObjectId(req.params.id); } catch (err) {
+      return res.status(404).json({ error: 'Listing not found' });
+    }
+    const db = await getDB();
+    const listing = await db.collection('listings').findOne({ _id: listingId, ...visibleListings(req.session) });
+    if (!listing) return res.status(404).json({ error: 'Listing not found' });
+    if (listing.sellerId === String(req.user._id)) return res.status(400).json({ error: 'This is your own listing' });
+    const id = String(listing._id);
+    await db.collection('reports').insertOne({
+      listingId: id,
+      listingTitle: listing.title,
+      reporterId: String(req.user._id),
+      reason,
+      note,
+      sandbox: req.user.sandbox,
+      createdAt: new Date(),
+    });
+    await db.collection('users').updateOne({ _id: req.user._id }, { $addToSet: { hiddenListings: id } });
+    req.session.hiddenListings = [...new Set([...(req.session.hiddenListings || []), id])];
+    res.status(204).end();
+  } catch (err) {
+    res.status(500).json({ error: 'Could not send the report' });
   }
 });
 
@@ -635,28 +721,129 @@ router.post('/listings', listingLimit, authenticate, uploadImages, async (req, r
   }
 });
 
+// The price a listing shows as "was" after this change, or null for none.
+// A drop keeps the highest price before it, so two drops in a row still show
+// the first price; a rise to that price or above clears it.
+function priceDrop(listing, price) {
+  const was = Math.max(Number(listing.previousPrice) || 0, Number(listing.price) || 0);
+  return price < was ? was : null;
+}
+
 router.put('/listings/:id', authenticate, async (req, res) => {
   try {
     const { fields, error } = readListingFields(req.body);
     if (error) return res.status(400).json({ error });
-    // An edit changes these six; where the listing sits on the map stays.
     const changes = {};
     for (const name of ['title', 'price', 'quantity', 'description', 'category', 'condition']) {
       if (fields[name] !== undefined) changes[name] = fields[name];
     }
-    if (Object.keys(changes).length === 0) {
+    // Moving the pin needs both halves of the point.
+    if ((fields.latitude === undefined) !== (fields.longitude === undefined)) {
+      return res.status(400).json({ error: 'Send latitude and longitude together' });
+    }
+    if (Object.keys(changes).length === 0 && fields.latitude === undefined) {
       return res.status(400).json({ error: 'Nothing to update' });
     }
+    let listingId;
+    try { listingId = new ObjectId(req.params.id); } catch (err) {
+      return res.status(400).json({ error: 'Invalid listing ID' });
+    }
     const db = await getDB();
-    const result = await db.collection('listings').findOneAndUpdate(
-      { _id: new ObjectId(req.params.id), sellerId: String(req.session.userId), sandbox: req.user.sandbox },
-      { $set: changes },
-      { returnDocument: 'after' }
-    );
-    if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
+    const mine = { _id: listingId, sellerId: String(req.session.userId), sandbox: req.user.sandbox };
+    const listing = await db.collection('listings').findOne(mine);
+    if (!listing) return res.status(404).json({ error: 'Listing not found or not yours' });
+    if (changes.price !== undefined && changes.price !== listing.price) {
+      const was = priceDrop(listing, changes.price);
+      changes.previousPrice = was;
+      if (was === null) changes.priceDroppedAt = null;
+      else if (changes.price < listing.price) changes.priceDroppedAt = new Date();
+    }
+    if (fields.latitude !== undefined) {
+      // A new spot gets a new approximate point too (lib/geo.js).
+      const { location, approxLocation } = withLocation({ latitude: fields.latitude, longitude: fields.longitude });
+      Object.assign(changes, { latitude: fields.latitude, longitude: fields.longitude, location, approxLocation });
+    }
+    await db.collection('listings').updateOne(mine, { $set: changes });
+    const result = { ...listing, ...changes };
     res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
   } catch (err) {
-    res.status(400).json({ error: 'Invalid listing ID' });
+    res.status(500).json({ error: 'Could not update listing' });
+  }
+});
+
+// --- Editing photos ---
+// `order` lists the photos the listing keeps, in order: each an address it
+// already has, or "new:N" for the Nth uploaded file. Every upload must be
+// used, so nothing is stored that the listing will not show. Without `order`
+// the uploads go after the photos it has.
+function readPhotoOrder(order, current, uploads) {
+  if (order === undefined) {
+    return { order: [...current.map(src => ({ src })), ...Array.from({ length: uploads }, (_, i) => ({ upload: i }))] };
+  }
+  let list;
+  try { list = JSON.parse(order); } catch (err) { list = null; }
+  if (!Array.isArray(list) || list.some(item => typeof item !== 'string')) {
+    return { error: 'order must be a list of photos' };
+  }
+  if (list.length > MAX_IMAGES) return { error: `Up to ${MAX_IMAGES} photos per listing` };
+  if (new Set(list).size !== list.length) return { error: 'A photo can be in the order only once' };
+  const picked = [];
+  for (const item of list) {
+    const match = /^new:(\d+)$/.exec(item);
+    if (match) {
+      const i = Number(match[1]);
+      if (i >= uploads) return { error: 'The order names a photo that was not sent' };
+      picked.push({ upload: i });
+    } else if (current.includes(item)) {
+      picked.push({ src: item });
+    } else {
+      return { error: 'The order names a photo this listing does not have' };
+    }
+  }
+  if (picked.filter(p => p.upload !== undefined).length !== uploads) {
+    return { error: 'Every photo sent must be in the order' };
+  }
+  return { order: picked };
+}
+
+router.put('/listings/:id/photos', photoLimit, authenticate, uploadImages, async (req, res) => {
+  let db;
+  let saved = [];
+  try {
+    let listingId;
+    try { listingId = new ObjectId(req.params.id); } catch (err) {
+      return res.status(400).json({ error: 'Invalid listing ID' });
+    }
+    db = await getDB();
+    const mine = { _id: listingId, sellerId: String(req.session.userId), sandbox: req.user.sandbox };
+    const listing = await db.collection('listings').findOne(mine);
+    if (!listing) return res.status(404).json({ error: 'Listing not found or not yours' });
+    const files = req.files || [];
+    const current = listing.images || [];
+    const { order, error } = readPhotoOrder(req.body.order, current, files.length);
+    if (error) return res.status(400).json({ error });
+    if (order.length > MAX_IMAGES) return res.status(400).json({ error: `Up to ${MAX_IMAGES} photos per listing` });
+    if (files.length && (await db.collection('photos').countDocuments({})) + files.length > MAX_STORED_PHOTOS) {
+      return res.status(503).json({ error: 'The demo has no room for more photos right now. Try again tomorrow.' });
+    }
+    saved = await savePhotos(db, files, req.user.sandbox);
+    const images = order.map(p => (p.src !== undefined ? p.src : saved[p.upload]));
+    const changes = { images };
+    // A sample photo's credit moves with it; an uploaded one has none.
+    if (Array.isArray(listing.photoCredits)) {
+      changes.photoCredits = images.map(src => {
+        const at = current.indexOf(src);
+        return at >= 0 ? listing.photoCredits[at] || null : null;
+      });
+    }
+    await db.collection('listings').updateOne(mine, { $set: changes });
+    saved = [];
+    await removeListingPhotos(db, { images: current.filter(src => !images.includes(src)) });
+    const result = { ...listing, ...changes };
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
+  } catch (err) {
+    if (saved.length) await removeListingPhotos(db, { images: saved }).catch(() => {});
+    res.status(500).json({ error: 'Could not update photos' });
   }
 });
 
@@ -903,6 +1090,55 @@ router.post('/conversations/:id/offers/:offerId/decline', authenticate, loadConv
 
 router.post('/conversations/:id/payment', authenticate, loadConversation,
   threadAction(req => messages.choosePayment(req.db, req.conv, req.me, req.body.method)));
+
+router.post('/conversations/:id/pickup', messageLimit, authenticate, loadConversation,
+  threadAction(req => messages.proposePickup(req.db, req.conv, req.me, req.body)));
+
+router.post('/conversations/:id/pickup/confirm', authenticate, loadConversation,
+  threadAction(req => messages.confirmPickup(req.db, req.conv, req.me)));
+
+router.post('/conversations/:id/review', reviewLimit, authenticate, loadConversation,
+  threadAction(req => messages.rate(req.db, req.conv, req.me, req.body)));
+
+// =====================
+//   SELLER PAGES
+// =====================
+
+// A person's public page: name, member since, what they have for sale, how
+// many things they have sold, and their ratings. Anyone can open a sample
+// account's page; a visitor's own account is seen only by that visitor.
+router.get('/users/:username', async (req, res) => {
+  try {
+    const { username } = req.params;
+    if (!isText(username) || username.length > USERNAME_MAX + 7) return res.status(404).json({ error: 'Not found' });
+    const db = await getDB();
+    const where = req.session.sandbox ? { $or: [{ sandbox: null }, { sandbox: req.session.sandbox }] } : { sandbox: null };
+    let user = await db.collection('users').findOne({ username, ...where });
+    // The seed account this visitor has a copy of: show them their copy.
+    if (user && req.session.clonedFrom && String(user._id) === req.session.clonedFrom) {
+      user = await db.collection('users').findOne({ _id: new ObjectId(req.session.userId) });
+    }
+    if (!user) return res.status(404).json({ error: 'Not found' });
+    const sellerId = String(user._id);
+    const deals = await dealsFor(db, req.session);
+    const theirs = await db.collection('listings')
+      .find({ sellerId, ...visibleListings(req.session) }).sort(SORTS.newest).toArray();
+    const shown = await listingsForVisitors(db, theirs, req.session, deals);
+    const ratings = await reviewsOf(db, req.session, user);
+    res.json({
+      username: user.username,
+      name: user.name || user.username,
+      memberSince: user.memberSince || user.createdAt || null,
+      own: sellerId === String(req.session.userId),
+      itemsSold: (Number(user.pastSales) || 0) + shown.filter(l => l.status === 'sold').length,
+      listings: shown.filter(l => l.status !== 'sold'),
+      rating: { average: ratings.average, count: ratings.count },
+      reviews: ratings.reviews,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load this page' });
+  }
+});
 
 // Any other /api path, whatever the method: a JSON 404, not the home page.
 router.use((req, res) => {

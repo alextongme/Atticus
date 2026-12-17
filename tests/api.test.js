@@ -735,8 +735,8 @@ test('a listing keeps its condition, and an edit can change it', async () => {
   assert.equal(updated.body.category, 'sports');
 });
 
-test('the page and the server know the same categories and conditions', () => {
-  const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+test('the page and the server know the same categories, conditions and report reasons', () => {
+  const { CATEGORIES, CONDITIONS, REPORT_REASONS } = require('../lib/catalog');
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
   const keysOf = name => {
     const block = page.match(new RegExp('var ' + name + ' = \\{([^}]*)\\}'))[1];
@@ -744,6 +744,7 @@ test('the page and the server know the same categories and conditions', () => {
   };
   assert.deepEqual(keysOf('CATEGORIES'), CATEGORIES);
   assert.deepEqual(keysOf('CONDITIONS'), CONDITIONS);
+  assert.deepEqual(keysOf('REPORT_REASONS'), REPORT_REASONS);
 });
 
 test('editing a listing with a bad field is refused and changes nothing', async () => {
