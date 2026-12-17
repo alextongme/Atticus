@@ -589,10 +589,9 @@ h3 { font-size: 1.05rem; }
 }
 
 .how-step {
-  text-align: center;
-  padding: 2rem 1.5rem;
-  background: var(--paper);
-  border: 1px solid var(--border-light);
+  height: 100%;
+  padding: 1.75rem 1.5rem;
+  background: var(--white);
 }
 .how-step-icon {
   width: 56px;
@@ -602,10 +601,9 @@ h3 { font-size: 1.05rem; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
-  margin: 0 auto 1.25rem;
+  margin-bottom: 1.25rem;
 }
-.how-step h3 { color: var(--ink); margin-bottom: 0.5rem; font-size: 1.1rem; }
+.how-step h2 { margin-bottom: 0.5rem; font-size: 1.1rem; letter-spacing: -0.01em; }
 .how-step p { color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
 
 /* --- Auth Pages --- */
@@ -619,13 +617,12 @@ h3 { font-size: 1.05rem; }
   background: var(--paper);
 }
 
+.auth-sheet { width: 100%; max-width: 440px; }
 .auth-card {
-  width: 100%;
-  max-width: 440px;
   padding: 2.5rem;
   background: var(--white);
-  border: 1px solid var(--border);
 }
+.auth-cat { display: block; margin-bottom: 1rem; }
 
 .auth-card h1 { margin-bottom: 0.35rem; font-size: 1.75rem; }
 .auth-card .subtitle { color: var(--muted); margin-bottom: 1.75rem; font-size: 0.95rem; }
@@ -918,7 +915,7 @@ h3 { font-size: 1.05rem; }
   gap: 2rem;
 }
 .detail-gallery { grid-area: gallery; }
-.buy-box { grid-area: aside; }
+.buy-box-wrap { grid-area: aside; }
 .detail-info { grid-area: info; }
 
 @media (min-width: 900px) {
@@ -927,12 +924,12 @@ h3 { font-size: 1.05rem; }
     grid-template-areas: "gallery aside" "info aside";
     gap: 2.5rem 3rem;
   }
-  .buy-box { align-self: start; }
+  .buy-box-wrap { align-self: start; }
 }
 /* Stick only when the whole box fits under the nav; otherwise its map would
    stay out of reach until the end of the page. */
 @media (min-width: 900px) and (min-height: 800px) {
-  .buy-box { position: sticky; top: calc(var(--nav-h) + 1.5rem); }
+  .buy-box-wrap { position: sticky; top: calc(var(--nav-h) + 1.5rem); }
 }
 
 .gallery-main {
@@ -984,9 +981,7 @@ h3 { font-size: 1.05rem; }
 
 .buy-box {
   background: var(--white);
-  border: 1px solid var(--border-light);
   padding: 1.75rem;
-  box-shadow: var(--shadow-float);
 }
 .detail-category {
   display: block;
@@ -1001,7 +996,7 @@ h3 { font-size: 1.05rem; }
   line-height: 1.12;
   margin-bottom: 0.6rem;
 }
-.detail-price-tag { margin-bottom: 1.25rem; }
+.detail-price { margin-bottom: 1.25rem; font-size: 2rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 .btn-block { width: 100%; }
 
 .seller { margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--border-light); }
@@ -1054,6 +1049,7 @@ h3 { font-size: 1.05rem; }
   max-width: 600px;
   margin: 0 auto;
   padding: 2.5rem;
+  border: 0;
 }
 .form-card h1 { margin-bottom: 0.35rem; font-size: 1.75rem; }
 .form-card .subtitle { color: var(--muted); margin-bottom: 1.75rem; }
@@ -1147,15 +1143,18 @@ h3 { font-size: 1.05rem; }
 
 /* --- About --- */
 .about-page { padding: 4rem 0; }
-.about-page h1 { text-align: center; margin-bottom: 0.75rem; }
-.about-page .lead {
-  font-size: 1.1rem;
-  color: var(--muted);
-  max-width: 600px;
+.about-intro {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+  max-width: 820px;
   margin: 0 auto 3rem;
-  line-height: 1.7;
-  text-align: center;
 }
+.about-cat { flex: none; width: 150px; height: auto; }
+.about-page h1 { margin-bottom: 0.75rem; }
+.about-page .lead { font-size: 1.1rem; color: var(--muted); line-height: 1.7; }
+.about-demo { max-width: 640px; margin: 3rem auto 0; text-align: center; font-size: 0.9rem; color: var(--muted); }
+.about-cta { margin-top: 1.5rem; text-align: center; }
 
 /* --- Toast --- */
 /* Bottom centre. */
@@ -1218,11 +1217,9 @@ h3 { font-size: 1.05rem; }
 
 /* --- Empty State --- */
 .empty { text-align: center; padding: 4rem 2rem; color: var(--muted); grid-column: 1 / -1; }
-.empty-icon {
-  font-size: 3rem;
-  margin-bottom: 1rem;
-  opacity: 0.25;
-}
+.empty-cat { display: block; width: 96px; height: auto; margin: 0 auto 1.25rem; }
+.empty .btn { margin-top: 1.25rem; }
+.empty-title { display: block; margin-bottom: 0.4rem; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 
 /* --- Paper: the folded corner and the paper shadow --- */
 /* .folded cuts the top-right corner off a sheet and lays its flap down on the
@@ -1337,18 +1334,14 @@ h3 { font-size: 1.05rem; }
 .thread-listing strong { display: block; font-weight: 700; line-height: 1.25; }
 .thread-listing span span { font-size: 0.85rem; color: var(--muted); }
 
-.deal {
-  position: relative;
-  padding: 1.25rem;
-  background: var(--white);
-  border: 1px solid var(--border);
-}
-.deal h2 { font-size: 1.05rem; margin-bottom: 0.4rem; }
-.deal-note { font-size: 0.88rem; color: var(--muted); }
-.deal.is-agreed { border: 2px solid var(--ink); }
-.deal-price-tag { margin: 0.2rem 0 0.75rem; }
-.offer-form { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
-.offer-form .input-prefix { flex: 1; min-width: 0; }
+.deal.receipt { min-width: 0; transform: rotate(-1deg); margin: 0.25rem 0.25rem 0.5rem; }
+.receipt h2 { font-family: inherit; line-height: 1.5; letter-spacing: 0.18em; }
+.receipt-total { margin-top: 0.35rem; font-weight: 700; font-size: 1.125rem; }
+.receipt-input input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.receipt-input input::-webkit-inner-spin-button,
+.receipt-input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.receipt .pay-choices { margin-top: 0; }
+.receipt .pay-choices legend { font-size: 0.9375rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .pay-choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1378,12 +1371,10 @@ h3 { font-size: 1.05rem; }
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  margin-top: 1rem;
   padding: 0.75rem;
   background: var(--paper);
   font-size: 0.92rem;
 }
-.deal-fine { font-size: 0.78rem; color: var(--muted); margin-top: 0.75rem; }
 
 .thread-main {
   display: flex;
@@ -1511,6 +1502,8 @@ h3 { font-size: 1.05rem; }
   .receipt { flex-basis: 100%; min-width: 0; }
 
   .how-steps { grid-template-columns: 1fr; gap: 1rem; }
+  .about-intro { flex-direction: column; text-align: center; }
+  .about-cat { width: 120px; }
   .profile-header { flex-direction: column; gap: 1rem; text-align: center; }
   .profile-listing-card { grid-template-columns: 1fr; }
   .profile-listing-actions { justify-content: flex-start; }

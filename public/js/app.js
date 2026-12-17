@@ -1,5 +1,5 @@
 /* ============================
-   BarGain — SPA Application
+   Atticus — SPA Application
    ============================ */
 
 // --- Helpers ---
@@ -361,6 +361,12 @@ document.addEventListener('submit', function(e) {
   location.hash = '/search?q=' + encodeURIComponent(form.q.value);
 });
 
+// Atticus, the mascot, sits in every "nothing here yet" state and on not-found.
+function emptyState(text, actionHtml) {
+  return '<div class="empty"><img class="empty-cat" src="/images/atticus-cat.svg" alt="" width="96" height="120">' +
+    '<p>' + text + '</p>' + (actionHtml || '') + '</div>';
+}
+
 var NO_IMAGE_ICON = '<svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
 
 function categoryLabel(key) { return CATEGORIES[key] || key || 'Other'; }
@@ -477,14 +483,14 @@ function skeletonDetail() {
   return LOADING_TEXT +
     '<div class="detail-grid" aria-hidden="true">' +
       '<div class="detail-gallery"><span class="skeleton skeleton-gallery"></span></div>' +
-      '<div class="buy-box">' +
+      '<div class="buy-box-wrap"><div class="buy-box">' +
         '<span class="skeleton skeleton-line is-sm"></span>' +
         '<span class="skeleton skeleton-line is-xl"></span>' +
         '<span class="skeleton skeleton-line is-price"></span>' +
         '<span class="skeleton skeleton-button"></span>' +
         '<span class="skeleton skeleton-line is-lg"></span>' +
         '<span class="skeleton skeleton-line is-md"></span>' +
-      '</div>' +
+      '</div></div>' +
     '</div>';
 }
 
@@ -647,7 +653,7 @@ function homePage() {
       function fill(id, items, emptyText) {
         var grid = $('#' + id);
         grid.removeAttribute('aria-busy');
-        if (!items.length) { grid.innerHTML = '<div class="empty"><p>' + emptyText + '</p></div>'; return; }
+        if (!items.length) { grid.innerHTML = emptyState(emptyText); return; }
         grid.innerHTML = items.map(listingCard).join('');
         bindSaveButtons(grid);
       }
@@ -682,9 +688,10 @@ function homePage() {
 function loginPage() {
   render(
     '<div class="page auth-page">' +
-      '<div class="auth-card">' +
+      '<div class="auth-sheet paper"><div class="auth-card folded">' +
+        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
         '<h1>Welcome back</h1>' +
-        '<p class="subtitle">Log in to your BarGain account</p>' +
+        '<p class="subtitle">Log in to your Atticus account</p>' +
         '<div class="auth-error" id="authError"></div>' +
         '<form id="loginForm">' +
           '<div class="form-group">' +
@@ -699,7 +706,7 @@ function loginPage() {
         '</form>' +
         '<button class="btn btn-outline btn-sm" id="loginDemo" style="width:100%;margin-top:0.75rem">Try Demo Account</button>' +
         '<p class="auth-footer">Don\'t have an account? <a href="#/signup">Sign up</a></p>' +
-      '</div>' +
+      '</div></div>' +
     '</div>',
     function() {
       $('#loginDemo').addEventListener('click', async function() {
@@ -730,9 +737,10 @@ function loginPage() {
 function signupPage() {
   render(
     '<div class="page auth-page">' +
-      '<div class="auth-card">' +
+      '<div class="auth-sheet paper"><div class="auth-card folded">' +
+        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
         '<h1>Create your account</h1>' +
-        '<p class="subtitle">Join BarGain and start buying & selling for free</p>' +
+        '<p class="subtitle">Join Atticus to buy and sell near you. It is free.</p>' +
         '<div class="auth-error" id="authError"></div>' +
         '<form id="signupForm">' +
           '<div class="form-group"><label class="form-label" for="signupFullname">Full Name</label>' +
@@ -748,7 +756,7 @@ function signupPage() {
           '<button class="btn btn-coral" type="submit" style="width:100%">Create Account</button>' +
         '</form>' +
         '<p class="auth-footer">Already have an account? <a href="#/login">Log in</a></p>' +
-      '</div>' +
+      '</div></div>' +
     '</div>',
     function() {
       $('#signupForm').addEventListener('submit', async function(e) {
@@ -1029,7 +1037,7 @@ function browsePage(params, query) {
     loadingTitle: 'Listings',
     load: function(near) { return API.getListings(near); },
     title: function(n, cat) { return plural(n, 'listing') + (cat ? ' in ' + cat : ''); },
-    emptyHtml: '<div class="empty"><div class="empty-icon">' + NO_IMAGE_ICON + '</div><p>No listings yet. Be the first to sell something!</p></div>',
+    emptyHtml: emptyState('No listings yet. Be the first to sell something!', '<a href="#/sell" class="btn btn-coral">Sell something</a>'),
     errorText: 'Could not load listings.',
   });
 }
@@ -1041,7 +1049,7 @@ function searchPage(params, query) {
     loadingTitle: 'Results for “' + escapeHtml(q) + '”',
     load: function(near) { return API.searchListings(q, near); },
     title: function(n, cat) { return plural(n, 'result') + ' for “' + q + '”' + (cat ? ' in ' + cat : ''); },
-    emptyHtml: '<div class="empty"><div class="empty-icon"><svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div><p>No results for “' + escapeHtml(q) + '”</p></div>',
+    emptyHtml: emptyState('No results for “' + escapeHtml(q) + '”. Try another word, or browse everything.', '<a href="#/browse" class="btn btn-outline">Browse listings</a>'),
     errorText: 'Search failed. Please try again.',
   });
 }
@@ -1103,10 +1111,10 @@ function listingDetailPage(params) {
           '<a href="#/browse" class="detail-back"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Back to listings</a>' +
           '<div class="detail-grid">' +
             '<div class="detail-gallery">' + galleryHtml(l) + '</div>' +
-            '<aside class="buy-box" aria-label="Listing summary">' +
+            '<div class="buy-box-wrap paper"><aside class="buy-box folded" aria-label="Listing summary">' +
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              priceTag(l.price, 'price-tag-lg detail-price-tag') +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + '</p>' +
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
@@ -1115,7 +1123,7 @@ function listingDetailPage(params) {
               '</dl>' +
               '<p class="detail-watchers"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> ' + watching + (watching === 1 ? ' person' : ' people') + ' watching</p>' +
               (located ? '<div id="detailMap" class="detail-map"></div>' : '') +
-            '</aside>' +
+            '</aside></div>' +
             '<div class="detail-info">' +
               '<h2 class="detail-subhead">Description</h2>' +
               '<p class="detail-desc">' + escapeHtml(l.description) + '</p>' +
@@ -1226,7 +1234,7 @@ var PIN_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" st
 var sellPage = requireAuth(function() {
   render(
     '<div class="page">' + navbar('sell') +
-      '<section class="form-page"><div class="container"><div class="card form-card">' +
+      '<section class="form-page"><div class="container paper"><div class="card form-card folded">' +
         '<h1>Create Listing</h1>' +
         '<p class="subtitle">What are you selling today?</p>' +
         '<p id="locInfo" class="form-location" role="status">' + PIN_ICON + '<span><strong>Finding your location…</strong></span></p>' +
@@ -1342,7 +1350,7 @@ var sellPage = requireAuth(function() {
 var editPage = requireAuth(function(params) {
   render(
     '<div class="page">' + navbar() +
-      '<section class="form-page"><div class="container"><div class="card form-card" id="editContent">' +
+      '<section class="form-page"><div class="container paper"><div class="card form-card folded" id="editContent">' +
         '<div class="loader"></div>' +
       '</div></div></section>' +
     '</div>',
@@ -1414,7 +1422,7 @@ var profilePage = requireAuth(function() {
           '<div id="tabContent">' +
             '<div id="tab-listings" role="tabpanel" aria-labelledby="tabbtn-listings">' +
               (listings.length === 0
-                ? '<div class="empty"><p>You haven\'t listed anything yet.</p><a href="#/sell" class="btn btn-coral" style="margin-top:1rem">Create Listing</a></div>'
+                ? emptyState('You haven\'t listed anything yet.', '<a href="#/sell" class="btn btn-coral">Sell something</a>')
                 : listings.map(function(l) {
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + escapeHtml(l.title) + '</h3>' +
@@ -1429,7 +1437,7 @@ var profilePage = requireAuth(function() {
             '</div>' +
             '<div id="tab-favorites" role="tabpanel" aria-labelledby="tabbtn-favorites" hidden>' +
               (favs.length === 0
-                ? '<div class="empty"><p>No favorites yet.</p><a href="#/browse" class="btn btn-coral" style="margin-top:1rem">Browse Listings</a></div>'
+                ? emptyState('No favorites yet. Tap the heart on anything you like.', '<a href="#/browse" class="btn btn-coral">Browse listings</a>')
                 : favs.map(function(f) {
                     var isObj = typeof f === 'object' && f;
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
@@ -1559,7 +1567,7 @@ var messagesPage = requireAuth(function() {
       try {
         var list = await API.getConversations();
         box.innerHTML = '<h1>Messages</h1>' + (list.length === 0
-          ? '<div class="empty"><p>No messages yet. Find something you like and message the seller.</p><a href="#/browse" class="btn btn-coral" style="margin-top:1rem">Browse listings</a></div>'
+          ? emptyState('No messages yet. Find something you like and message the seller.', '<a href="#/browse" class="btn btn-coral">Browse listings</a>')
           : '<ul class="inbox-list">' + list.map(function(c) {
               return '<li><a class="inbox-row' + (c.unread ? ' unread' : '') + '" href="#/messages/' + c._id + '">' +
                 convThumb(c.listingImage) +
@@ -1648,41 +1656,49 @@ function messageHtml(m, t) {
   return '';
 }
 
-// The deal so far: the agreed price once there is one, then how the buyer will pay.
+// The deal so far, as a receipt: before a price is agreed, a place to propose
+// one; after, the agreed price and how the buyer will pay.
 function dealHtml(t) {
   var other = firstName(t.otherName);
+  var head = '<div class="receipt-body">';
+  var item = '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(t.listingTitle)) + '</span></p>' +
+    '<p class="receipt-row"><span>ASKING</span><span>' + receiptMoney(t.listingPrice) + '</span></p>';
+  var tail = '</div><div class="receipt-tear" aria-hidden="true"></div>';
   if (t.agreedPrice == null) {
-    return '<section class="deal" aria-labelledby="dealHead">' +
-      '<h2 id="dealHead">Agree on a price</h2>' +
-      '<p class="deal-note">Asking ' + escapeHtml(formatPrice(t.listingPrice)) + '. Propose a price; when one of you accepts the other\'s, it is set here for both of you.</p>' +
-      '<form class="offer-form" id="offerForm">' +
-        '<label class="visually-hidden" for="offerAmount">Your price in dollars</label>' +
-        '<div class="input-prefix"><span class="input-prefix-sign" aria-hidden="true">$</span>' +
-          '<input class="form-input" id="offerAmount" name="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="' + escapeHtml(String(t.listingPrice)) + '" required></div>' +
-        '<button class="btn btn-outline" type="submit">Propose</button>' +
+    return '<section class="deal receipt" aria-labelledby="dealHead">' + head +
+      '<h2 class="receipt-title" id="dealHead">MAKE AN OFFER</h2>' +
+      '<hr class="receipt-rule">' + item +
+      '<form id="offerForm">' +
+        '<p class="receipt-row receipt-pay"><label for="offerAmount">YOU PROPOSE</label>' +
+          '<span class="receipt-input">$<input id="offerAmount" name="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="' + escapeHtml(String(t.listingPrice)) + '" required></span></p>' +
+        '<hr class="receipt-rule">' +
+        '<button class="receipt-send" type="submit">PROPOSE</button>' +
       '</form>' +
-    '</section>';
+      '<p class="receipt-foot">When one of you accepts the other\'s price, it is set here for both of you.</p>' +
+    tail + '</section>';
   }
   var payment;
   if (t.paymentMethod) {
-    payment = '<p class="deal-paid">' + payIcon(t.paymentMethod, 32) + '<span>' +
+    payment = '<p class="deal-paid">' + payIcon(t.paymentMethod, 28) + '<span>' +
       (t.role === 'buyer' ? 'You will pay' : escapeHtml(other) + ' will pay') + ' with <strong>' + escapeHtml(payMethod(t.paymentMethod).label) + '</strong></span></p>';
   } else if (t.role === 'buyer') {
     payment = '<fieldset class="pay-choices"><legend>How will you pay?</legend>' +
       PAY_METHODS.map(function(m) {
-        return '<button type="button" class="pay-choice" data-pay="' + m.key + '">' + payIcon(m.key, 30) + '<span>' + escapeHtml(m.label) + '</span></button>';
+        return '<button type="button" class="pay-choice" data-pay="' + m.key + '">' + payIcon(m.key, 28) + '<span>' + escapeHtml(m.label) + '</span></button>';
       }).join('') +
     '</fieldset>';
   } else {
-    payment = '<p class="deal-note">Waiting for ' + escapeHtml(other) + ' to pick how they will pay.</p>';
+    payment = '<p class="receipt-foot">Waiting for ' + escapeHtml(other) + ' to pick how they will pay.</p>';
   }
-  return '<section class="deal is-agreed" aria-labelledby="dealHead">' +
-    '<h2 id="dealHead">Agreed price</h2>' +
-    priceTag(t.agreedPrice, 'price-tag-lg deal-price-tag') +
-    '<p class="deal-note">Set ' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '. Neither of you can change it now.</p>' +
+  return '<section class="deal receipt is-agreed" aria-labelledby="dealHead">' + head +
+    '<h2 class="receipt-title" id="dealHead">DEAL</h2>' +
+    '<hr class="receipt-rule">' + item +
+    '<p class="receipt-row receipt-total"><span>AGREED</span><span>' + receiptMoney(t.agreedPrice) + '</span></p>' +
+    '<p class="receipt-row"><span>SET</span><span>' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toUpperCase()) + '</span></p>' +
+    '<hr class="receipt-rule">' +
     payment +
-    '<p class="deal-fine">BarGain is a demo: no payment is taken.</p>' +
-  '</section>';
+    '<p class="receipt-foot">Neither of you can change the price now. Atticus is a demo: no money moves.</p>' +
+  tail + '</section>';
 }
 
 function drawThread(t, typing) {
@@ -1708,7 +1724,7 @@ function drawThread(t, typing) {
           '<textarea class="form-input" id="composerBody" name="body" rows="1" maxlength="1000" placeholder="Write a message" required></textarea>' +
           '<button class="btn btn-coral" type="submit">Send</button>' +
         '</form>' +
-        '<p class="thread-fine">Everyone else on BarGain is a sample account, so they answer on their own.</p>' +
+        '<p class="thread-fine">Everyone else on Atticus is a sample account, so they answer on their own.</p>' +
       '</section>' +
     '</div>';
 
@@ -1790,37 +1806,34 @@ function focusComposer() {
 }
 
 function aboutPage() {
+  function step(icon, title, text) {
+    return '<div class="paper"><div class="how-step folded">' +
+      '<div class="how-step-icon">' + icon + '</div>' +
+      '<h2>' + title + '</h2><p>' + text + '</p>' +
+    '</div></div>';
+  }
   render(
     '<div class="page">' + navbar('about') +
       '<section class="about-page"><div class="container">' +
-        '<h1>About BarGain</h1>' +
-        '<p class="lead">BarGain is a local marketplace that connects buyers and sellers in your area. ' +
-          'Browse items on a live map, connect with sellers, and get the best deals &mdash; ' +
-          'all without leaving your neighborhood.</p>' +
-        '<div class="how-steps" style="margin-top:2rem">' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
-            '</div>' +
-            '<h3>Browse</h3>' +
-            '<p>Search and browse listings from sellers near you. Save your favorites and track items you love.</p>' +
-          '</div>' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>' +
-            '</div>' +
-            '<h3>Sell</h3>' +
-            '<p>List your items in seconds. Your listing appears on the map and is instantly visible to nearby buyers.</p>' +
-          '</div>' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' +
-            '</div>' +
-            '<h3>BarGain</h3>' +
-            '<p>Connect directly with buyers and sellers. No middleman, no fees &mdash; just great deals in your community.</p>' +
+        '<div class="about-intro">' +
+          '<img class="about-cat" src="/images/atticus-cat.svg" alt="Atticus, a black cat folded from paper" width="160" height="200">' +
+          '<div>' +
+            '<h1>About Atticus</h1>' +
+            '<p class="lead">Atticus is a marketplace for your neighborhood. Find things for sale a short walk away, ' +
+              'message the seller, agree on a price, and meet in public to swap.</p>' +
           '</div>' +
         '</div>' +
-        '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-coral">Browse listings</a></p>' +
+        '<div class="how-steps">' +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+            'Find it nearby', 'Browse on a map, or search, and see how far a walk each thing is.') +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+            'Make an offer', 'Name your price. The seller can say yes, pass, or meet you in the middle, and the deal is written on a receipt you both see.') +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+            'Meet in public', 'Pick it up in person, and pay when it is in your hands.') +
+        '</div>' +
+        '<p class="about-demo">Atticus is a demo built by Alex Tong. ' +
+          'Every other account is a sample that answers by itself, no money moves, and a new account is deleted after a day.</p>' +
+        '<p class="about-cta"><a href="#/browse" class="btn btn-coral">Browse listings</a></p>' +
       '</div></section>' +
     '</div>'
   );
@@ -1830,9 +1843,8 @@ function notFoundPage() {
   render(
     '<div class="page">' + navbar('') +
       '<section class="about-page"><div class="container">' +
-        '<h1>Page not found</h1>' +
-        '<p class="lead" style="margin-bottom:1.5rem">There is nothing at this address.</p>' +
-        '<p style="text-align:center"><a href="/#/browse" class="btn btn-coral">Browse listings</a></p>' +
+        emptyState('<strong class="empty-title">Page not found</strong>There is nothing at this address. Atticus looked everywhere.',
+          '<a href="/#/browse" class="btn btn-coral">Browse listings</a>') +
       '</div></section>' +
     '</div>'
   );

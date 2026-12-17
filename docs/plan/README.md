@@ -121,6 +121,13 @@ not-found, toast, dialogs, skeletons. The offer panel in a conversation becomes 
 mockup (Space Mono, dashed rules, torn bottom edge). Empty states and not-found show Atticus in place of
 the plain icon. Every "BarGain" in these pages' text becomes
 "Atticus" (login, signup, About, the demo notes under a deal and a thread).
+*Done 2026-12-17.* Login, signup, sell, edit and the listing's buy box are white folded sheets (the
+buy box's wrapper is what sticks). The listing price is plain bold text, not a tag on a white box. The
+conversation's deal panel is the receipt in both states ("MAKE AN OFFER", then "DEAL" with the payment
+choice inside). `emptyState()` puts the whole Atticus over every "nothing here yet" message and the
+not-found page; About is rewritten around three folded steps with a plain note that it is a demo. The
+About page names Alex without a link: the footer already carries the tagged alextong.me link, and
+no allowed UTM value fits an About link.
 
 **1.7 Finish.** New favicon, apple-touch icon and `og-image.jpg` from Atticus's head (on a white tile:
 the dark head vanishes on a dark browser tab), new README screenshots, rewrite the design section of
