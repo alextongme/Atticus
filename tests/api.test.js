@@ -1073,3 +1073,57 @@ test('one address may post 20 listings an hour and save or unsave 120 times in 1
   await createListing(other.request);
   assert.equal((await other.request('POST', path)).status, 204);
 });
+
+// --- Featuring a listing ---
+
+test('search with featured=1 finds the featured seed sofa, and every listing says whether it is featured', async () => {
+  const request = client();
+  const { status, body } = await request('GET', '/api/listings/search?featured=1');
+
+  assert.equal(status, 200);
+  assert.deepEqual(body.listings.map(l => l.title), ['Brown Leather Chesterfield Sofa, 4-Seater']);
+  assert.equal(body.listings[0].featured, true);
+  assert.ok(new Date(body.listings[0].featuredUntil) > new Date(Date.now() + 24 * 60 * 60 * 1000));
+
+  const all = await request('GET', '/api/listings');
+  assert.ok(all.body.every(l => typeof l.featured === 'boolean'));
+  assert.equal(all.body.filter(l => l.featured).length, 1);
+  assert.equal((await request('GET', '/api/listings/search?featured=yes')).status, 400);
+});
+
+test('a seller features their own listing for a plan, charged nothing, and more days add on', async () => {
+  const { request } = await signedInUser();
+  const id = await createListing(request);
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const first = await request('POST', `/api/listings/${id}/feature`, { days: 7 });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.charged, 0);
+  assert.equal(first.body.price, 5);
+  assert.equal(first.body.listing.featured, true);
+  const until = new Date(first.body.listing.featuredUntil).getTime();
+  assert.ok(Math.abs(until - (Date.now() + 7 * DAY)) < 60 * 1000);
+
+  const more = await request('POST', `/api/listings/${id}/feature`, { days: 1 });
+  assert.equal(new Date(more.body.listing.featuredUntil).getTime(), until + DAY);
+
+  const found = await request('GET', '/api/listings/search?featured=1');
+  assert.ok(found.body.listings.some(l => l._id === id));
+});
+
+test('featuring needs a plan, a signed-in seller, their own listing, and one still for sale', async () => {
+  const { request } = await signedInUser();
+  const id = await createListing(request);
+  const { request: stranger } = await signedInUser();
+  const seed = (await client()('GET', '/api/listings')).body[0];
+
+  for (const days of [0, 2, '7x', null]) {
+    assert.equal((await request('POST', `/api/listings/${id}/feature`, { days })).status, 400, String(days));
+  }
+  assert.equal((await client()('POST', `/api/listings/${id}/feature`, { days: 7 })).status, 401);
+  assert.equal((await stranger('POST', `/api/listings/${id}/feature`, { days: 7 })).status, 404);
+  assert.equal((await stranger('POST', `/api/listings/${seed._id}/feature`, { days: 7 })).status, 404);
+
+  await request('PUT', `/api/listings/${id}/status`, { status: 'sold' });
+  assert.equal((await request('POST', `/api/listings/${id}/feature`, { days: 7 })).status, 400);
+});

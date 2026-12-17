@@ -80,8 +80,69 @@ var NYC = { lat: 40.7128, lng: -74.006 };
 var currentMap = null;
 function destroyMap() { if (currentMap) { currentMap.remove(); currentMap = null; } }
 
-// OpenStreetMap tiles in their own colours. CARTO's keyless Positron tiles were
-// the plan, but they now come back watermarked "API key required".
+// The base map is OpenFreeMap's vector tiles (free, no key) in the site's own
+// colours: /map-style.json, written by map-style-gen.py. MapLibre GL draws them
+// inside Leaflet through MapLibre's Leaflet layer, so the price tags, circles
+// and pins stay Leaflet. MapLibre is fetched only when a page first shows a
+// map; its CSP build runs its worker from our own origin, because the Content
+// Security Policy refuses the blob worker the default build makes. Without
+// WebGL, or if MapLibre fails to load, OpenStreetMap's own tiles stand in.
+var MAPLIBRE_FILES = [
+  ['https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css', 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK'],
+  ['https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl-csp.js', 'sha384-F6/1wM9d/3JIfP0V/KiOfX2G+aMWTo7I3vxwyiyk2ODjb3kmCzDn+q+cBieUbRYX'],
+  ['https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js', 'sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS'],
+];
+var maplibreLoad = null;
+
+function loadPinned(url, integrity) {
+  return new Promise(function(resolve, reject) {
+    var css = /\.css$/.test(url);
+    var el = document.createElement(css ? 'link' : 'script');
+    if (css) { el.rel = 'stylesheet'; el.href = url; } else { el.src = url; }
+    el.integrity = integrity;
+    el.crossOrigin = 'anonymous';
+    el.addEventListener('load', resolve);
+    el.addEventListener('error', reject);
+    document.head.appendChild(el);
+  });
+}
+
+function loadMaplibre() {
+  if (!maplibreLoad) {
+    // The Leaflet layer reads the maplibregl global, so it loads last.
+    maplibreLoad = Promise.all([loadPinned.apply(null, MAPLIBRE_FILES[0]), loadPinned.apply(null, MAPLIBRE_FILES[1])])
+      .then(function() {
+        maplibregl.setWorkerUrl('/js/vendor/maplibre-gl-csp-worker-5.24.2.js');
+        return loadPinned.apply(null, MAPLIBRE_FILES[2]);
+      });
+    maplibreLoad.catch(function() { maplibreLoad = null; });
+  }
+  return maplibreLoad;
+}
+
+function hasWebGL() {
+  try {
+    var canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch (err) { return false; }
+}
+
+function addBaseLayer(map) {
+  function osmTiles() {
+    if (currentMap !== map) return;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '\u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+  }
+  if (!hasWebGL()) { osmTiles(); return; }
+  loadMaplibre().then(function() {
+    // The page may have moved on (and removed this map) while MapLibre loaded.
+    if (currentMap !== map) return;
+    L.maplibreGL({ style: '/map-style.json' }).addTo(map);
+  }).catch(osmTiles);
+}
+
 function baseMap(id, options) {
   var motion = prefersReducedMotion()
     ? { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }
@@ -89,12 +150,8 @@ function baseMap(id, options) {
   var map = L.map(id, Object.assign({ attributionControl: false }, motion, options));
   // Bottom left, so the corner links at the bottom right never cover it.
   L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '\u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    className: 'map-tiles',
-    maxZoom: 19,
-  }).addTo(map);
   currentMap = map;
+  addBaseLayer(map);
   return map;
 }
 
@@ -573,6 +630,21 @@ function statusBadge(l) {
   return label ? '<span class="status-badge is-' + l.status + '">' + label + '</span>' : '';
 }
 
+// The pink tag on a listing its seller pays to feature, while it is still for
+// sale (a pending or sold badge takes the same corner).
+function featuredTag(l, className) {
+  return l.featured && (!l.status || l.status === 'available')
+    ? '<span class="' + className + '">Featured</span>' : '';
+}
+
+// The plans on the feature page: days, and the price in dollars. The server
+// keeps the same list (FEATURE_PLANS in routes/api.js).
+var FEATURE_PLANS = [{ days: 1, price: 2 }, { days: 7, price: 5 }, { days: 30, price: 15 }];
+
+function shortDate(d) {
+  return new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 // "was $750" after a price that has dropped.
 function wasPrice(l) {
   return l.previousPrice ? ' <span class="price-was">was <s>' + escapeHtml(formatPrice(l.previousPrice)) + '</s></span>' : '';
@@ -601,7 +673,7 @@ function listingCard(l) {
 
   return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
     '<div class="card-sheet folded">' +
-      '<div class="card-media">' + imgHtml + statusBadge(l) +
+      '<div class="card-media">' + imgHtml + statusBadge(l) + featuredTag(l, 'card-featured') +
         (CONDITIONS[l.condition] ? '<span class="card-condition">' + CONDITIONS[l.condition] + '</span>' : '') +
       '</div>' +
       '<div class="card-body">' +
@@ -793,18 +865,59 @@ function shortTitle(title) {
   return String(title).split(/\s*[,(—–]\s*/)[0];
 }
 
-// The banner's listing: the Chesterfield sofa when it is there (the hero
-// picture's $650), else the most watched listing with a photo. Never the
-// person's own.
-function offerListing(listings) {
-  var others = listings.filter(function(l) {
-    return l.images && l.images.length && (!l.status || l.status === 'available') &&
-      !(state.user && l.sellerId === state.user._id);
+// Atticus on the hero reacts: hovering him swishes his tail fast and flicks his
+// ear, clicking makes him hop (see .home-hero-cat in styles.css). The <img>
+// shows at once; the same SVG is then put inline so the page CSS can reach his
+// parts (.tail, .ear, .eyes). Everything but his shadow goes in one group,
+// .cat-body, so he hops off the shadow instead of taking it with him.
+function petCat(button) {
+  if (!button) return;
+  fetch('/images/atticus-cat-live.svg')
+    .then(function(res) { return res.ok ? res.text() : null; })
+    .then(function(text) {
+      if (!text || !button.isConnected) return;
+      var svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+      if (svg.nodeName !== 'svg') return;
+      svg.removeAttribute('role');
+      svg.removeAttribute('aria-label');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      var body = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      body.setAttribute('class', 'cat-body');
+      Array.from(svg.children).forEach(function(child) {
+        if (child.nodeName !== 'style' && child.nodeName !== 'ellipse') body.appendChild(child);
+      });
+      svg.appendChild(body);
+      button.replaceChildren(document.importNode(svg, true));
+    })
+    .catch(function() {});
+  button.addEventListener('click', function() {
+    // Taking the class off and reading layout restarts the hop on every click.
+    button.classList.remove('is-petted');
+    void button.offsetWidth;
+    button.classList.add('is-petted');
   });
-  return others.find(function(l) { return /chesterfield/i.test(l.title); }) ||
-    others.slice().sort(function(a, b) {
-      return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
-    })[0];
+  button.addEventListener('animationend', function(e) {
+    if (e.animationName === 'catHop') button.classList.remove('is-petted');
+  });
+}
+
+// The banner's listing: one a seller is paying to feature, picked at random so
+// they take turns (the seed keeps the Chesterfield sofa, the hero picture's
+// $650, featured). With none, the most watched listing with a photo. Never the
+// person's own, since the banner asks for an offer on it.
+function offerListing(listings, featured) {
+  function others(list) {
+    return list.filter(function(l) {
+      return l.images && l.images.length && (!l.status || l.status === 'available') &&
+        !(state.user && l.sellerId === state.user._id);
+    });
+  }
+  var paid = others(featured);
+  if (paid.length) return paid[Math.floor(Math.random() * paid.length)];
+  return others(listings).sort(function(a, b) {
+    return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
+  })[0];
 }
 
 function offerBanner(l) {
@@ -812,7 +925,9 @@ function offerBanner(l) {
   return '<div class="offer-banner-wrap"><div class="offer-banner folded">' +
     '<img class="offer-banner-photo" src="' + escapeHtml(l.images[0]) + '" alt="" width="300" height="224" loading="lazy">' +
     '<div class="offer-banner-text">' +
-      '<p class="offer-banner-kicker">Open to offers</p>' +
+      (l.featured
+        ? '<p class="offer-banner-kicker"><span class="status-badge is-featured">Featured</span> Open to offers</p>'
+        : '<p class="offer-banner-kicker">Open to offers</p>') +
       '<h2 id="offerTitle">Make an offer</h2>' +
       '<a class="offer-banner-title" href="#/listing/' + l._id + '">' + escapeHtml(l.title) + '</a>' +
       '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(placeLabel(l)) + '</p>' +
@@ -866,7 +981,8 @@ function homePage() {
           '<div class="home-hero-art">' +
             '<img class="home-hero-map" src="/images/hero-map.webp" width="1440" height="560" fetchpriority="high" ' +
               'alt="A folded paper map of the neighborhood with origami houses, a paper plane, price tags of $70, $110, $650 and $180, and Atticus, a black paper cat, sitting on it">' +
-            '<img class="home-hero-cat" src="/images/atticus-cat-live.svg" alt="" width="240" height="300">' +
+            '<button type="button" class="home-hero-cat" id="heroCat" aria-label="Pet Atticus">' +
+              '<img src="/images/atticus-cat-live.svg" alt="" width="240" height="300"></button>' +
           '</div>' +
         '</section>' +
         homeRow('justListed', 'Just listed near you', '#/browse') +
@@ -875,6 +991,7 @@ function homePage() {
       '</div>' +
     '</div>',
     async function() {
+      petCat($('#heroCat'));
       var demo = $('#heroDemo');
       if (demo) {
         demo.addEventListener('click', async function() {
@@ -887,13 +1004,15 @@ function homePage() {
         });
       }
 
-      var latest, under;
+      var latest, under, paid;
       try {
         var found = await Promise.all([
           API.searchListings({ sort: 'newest' }),
           API.searchListings({ max: UNDER_FIFTY, sort: 'price-asc' }),
+          // The banner does without featured listings if they fail to load.
+          API.searchListings({ featured: 1 }).catch(function() { return { listings: [] }; }),
         ]);
-        latest = found[0].listings; under = found[1].listings;
+        latest = found[0].listings; under = found[1].listings; paid = found[2].listings;
       } catch (err) {
         $('#justListed').innerHTML = '<div class="empty"><p>Could not load listings.</p></div>';
         $('#justListed').removeAttribute('aria-busy');
@@ -916,7 +1035,7 @@ function homePage() {
       if (cheap.length) fill('underFifty', cheap);
       else $('#underFifty').closest('.home-row').remove();
 
-      var featured = offerListing(latest);
+      var featured = offerListing(latest, paid);
       if (featured) {
         $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
         // Signed in, the offer goes straight to the seller and opens the
@@ -1557,7 +1676,9 @@ function listingDetailPage(params, query) {
           sold: 'This is your listing. It has sold, and it no longer shows in browse or search.',
         };
         var contact = mine
-          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) + '</p>' +
+          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) +
+              (l.featured && !sold ? ' It is featured until ' + escapeHtml(shortDate(l.featuredUntil)) + '.' : '') + '</p>' +
+            (sold ? '' : '<a href="#/feature/' + l._id + '" class="btn btn-coral btn-block">' + (l.featured ? 'Feature it for longer' : 'Feature this listing') + '</a>') +
             '<a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>' +
             (sold
               ? '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="available">Put back on sale</button>'
@@ -1592,7 +1713,7 @@ function listingDetailPage(params, query) {
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) +
                 (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + '</p>' +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + featuredTag(l, 'status-badge is-featured') + '</p>' +
               '<p class="detail-place" id="detailPlace"' + (l.neighborhood ? '' : ' hidden') + '>' + PIN_ICON +
                 '<span>' + escapeHtml(l.neighborhood || '') + '</span></p>' +
               contact +
@@ -1942,6 +2063,83 @@ function photoTilesHtml(photos) {
     '</li>';
   }).join('');
 }
+
+// Featuring a listing: the seller picks how long and "pays" on a receipt. It
+// is a demo, so there is no card to enter and nothing is charged; the receipt
+// says so. Paying throws paper scraps and goes back to the listing.
+var featurePage = requireAuth(function(params) {
+  render(
+    '<div class="page">' + navbar() +
+      '<section class="form-page"><div class="container paper"><div class="feature-page" id="featureContent">' +
+        '<div class="loader" role="status"><span class="visually-hidden">Loading the listing</span></div>' +
+      '</div></div></section>' +
+    '</div>',
+    async function() {
+      var box = $('#featureContent');
+      var l;
+      try { l = await API.getListing(params.id); } catch (err) {
+        box.innerHTML = emptyState('Could not load this listing.'); return;
+      }
+      if (l.sellerId !== state.user._id || l.status === 'sold') {
+        box.innerHTML = emptyState(l.status === 'sold' ? 'A sold listing cannot be featured.' : 'Only the seller can feature a listing.');
+        return;
+      }
+      var chosen = 7;
+      box.innerHTML =
+        '<div class="feature-intro">' +
+          '<h1>Feature your listing</h1>' +
+          '<p class="subtitle">A featured listing wears a pink Featured tag wherever it shows, and takes turns in the big banner on the home page.</p>' +
+          (l.featured ? '<p class="feature-now">Featured until ' + escapeHtml(shortDate(l.featuredUntil)) + '. More days add on from then.</p>' : '') +
+          '<a class="feature-item" href="#/listing/' + l._id + '">' +
+            (l.images && l.images.length ? '<img src="' + escapeHtml(l.images[0]) + '" alt="" width="96" height="72">' : '') +
+            '<span><strong>' + escapeHtml(l.title) + '</strong><br>' + escapeHtml(formatPrice(l.price)) + '</span></a>' +
+        '</div>' +
+        '<form class="receipt" id="featureForm" novalidate>' +
+          '<div class="receipt-body">' +
+            '<h2 class="receipt-title">FEATURE IT</h2>' +
+            '<hr class="receipt-rule">' +
+            '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(l.title)) + '</span></p>' +
+            '<fieldset class="feature-plans"><legend>HOW LONG</legend>' +
+              FEATURE_PLANS.map(function(p) {
+                return '<label class="feature-plan"><input type="radio" name="days" value="' + p.days + '"' + (p.days === chosen ? ' checked' : '') + '>' +
+                  '<span>' + plural(p.days, 'day').toUpperCase() + '</span><span>' + receiptMoney(p.price) + '</span></label>';
+              }).join('') +
+            '</fieldset>' +
+            '<hr class="receipt-rule">' +
+            '<p class="receipt-row receipt-total"><span>TOTAL</span><span id="featureTotal"></span></p>' +
+            '<button type="submit" class="receipt-send folded" id="featurePay"></button>' +
+            '<p class="receipt-foot">DEMO: NO CARD, NOTHING IS CHARGED</p>' +
+          '</div>' +
+          '<div class="receipt-tear" aria-hidden="true"></div>' +
+        '</form>';
+
+      var form = $('#featureForm');
+      var pay = $('#featurePay');
+      function showTotal() {
+        var plan = FEATURE_PLANS.find(function(p) { return p.days === chosen; });
+        $('#featureTotal').textContent = receiptMoney(plan.price);
+        pay.textContent = 'PAY ' + receiptMoney(plan.price);
+      }
+      showTotal();
+      form.addEventListener('change', function(e) {
+        if (e.target.name === 'days') { chosen = Number(e.target.value); showTotal(); }
+      });
+      form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        pay.disabled = true;
+        try {
+          var done = await API.featureListing(l._id, chosen);
+          paperBurst(pay);
+          showToast('Featured until ' + shortDate(done.listing.featuredUntil));
+          setTimeout(function() { router.navigate('/listing/' + l._id); }, 900);
+        } catch (err) {
+          showToast(err.message, 'error');
+          pay.disabled = false;
+        }
+      });
+    }
+  );
+});
 
 var editPage = requireAuth(function(params) {
   render(
@@ -2800,6 +2998,7 @@ router
   .on('/listing/:id', listingDetailPage, 'Listing')
   .on('/sell', sellPage, 'Sell')
   .on('/edit/:id', editPage, 'Edit listing')
+  .on('/feature/:id', featurePage, 'Feature your listing')
   .on('/messages', messagesPage, 'Messages')
   .on('/messages/:id', threadPage, 'Conversation')
   .on('/profile', profilePage, 'Account')

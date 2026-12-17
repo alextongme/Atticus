@@ -56,11 +56,13 @@ White text never sits on the pink (2.2:1). Every text pair was measured on 2026-
 ### Key patterns
 - **Listing cards.** A white folded sheet: square photo, bold price, a save heart, a one-line title, then "6 min walk" once the location is known (80 m a minute; miles past 30 minutes; nothing past 50 miles). The title's link stretches over the card (`::after`), so the heart is a real button beside it, not a button inside a link.
 - **Map tags.** As in the hero picture: a paper diamond pin whose tip is the point, and a white folded tag beside it. Dark pink pins; the one under the pointer, picked, or tied to a hovered card turns the light pink. Tags that would overlap merge ("$85 +3"), worked out again on every zoom.
-- **Home.** The origami hero (`public/images/hero-map.webp`, drawn by `docs/visual-directions/assets-src/crease-hero-gen.py`, with Atticus sitting on the map), the newest listings, the "Make an offer" banner with its receipt, and "Under $50". The home page never asks for the location; walk times appear only if it was already allowed.
+- **Home.** The origami hero (`public/images/hero-map.webp`, drawn by `docs/visual-directions/assets-src/crease-hero-gen.py` with `transparent nocat`; the moving Atticus is laid over it at the box the generator prints, `.home-hero-cat`), the newest listings, the "Make an offer" banner with its receipt, showing a featured listing, and "Under $50". The home page never asks for the location; walk times appear only if it was already allowed.
 - **Browse and search.** At 1024px and wider the results sit in a list column beside a sticky map (40%). On browse the category bar is the filter and works in place; search has chips drawn like the bar.
 - **Receipts.** Space Mono on a white slip, dashed rules, a torn bottom edge, tilted a degree or two. The home page's offer and a conversation's deal (before a price is agreed and after) use the same `.receipt`.
-- **Atticus.** The head is the logo (`atticus-head.svg`); the whole cat sits on the hero map, beside the About intro and over every empty state and the not-found page. On the dark footer he gets a thin lit edge instead of a tile. The favicon puts his head on a white tile, since a dark head vanishes on a dark tab.
-- **Skeletons, not spinners,** in the shape of the page, with `aria-busy` and hidden "Loading…" text.
+- **Atticus.** The page uses the moving cat (`atticus-cat-live.svg`, `atticus-head-live.svg`: tail swish, blink, ear twitch); the still files stay for the generators, favicon and share card. On the hero he is a button: `petCat` puts his SVG inline so hover swishes his tail and a click makes him hop. The head is the logo; the whole cat sits on the hero map, beside the About intro and over every empty state and the not-found page. On the dark footer he gets a thin lit edge instead of a tile. The favicon puts his head on a white tile, since a dark head vanishes on a dark tab.
+- **Skeletons, not spinners,** in the shape of the page, with `aria-busy` and hidden "Loading…" text. The edit and feature pages, which have no list to sketch, show a book turning a page.
+- **Featured listings.** A seller "pays" on a receipt (`#/feature/:id`, nothing charged) for 1, 7 or 30 days. A pink Featured tag on cards and the listing page; the home banner shows one.
+- **Small motions.** The save heart pops; the Sell and SEND OFFER folds open on hover (`--fold` is a registered `@property`); a first offer and featuring throw paper scraps (canvas-confetti 1.9.4, vendored in `public/js/vendor/`, own canvas, `useWorker: false`, because the CSP refuses its blob worker); the hero word turns over once; icon-only controls get tooltips (Escape hides them).
 
 ### Motion
 Short entrance fades only. Under `prefers-reduced-motion: reduce`, animations and transitions drop to ~0, smooth scrolling turns off, skeletons stop pulsing, and Leaflet's zoom, fade and marker animations are switched off.
@@ -78,7 +80,8 @@ Chose vanilla JS over React/Vue because:
 Switched from Google Maps to Leaflet + OpenStreetMap because:
 - No API key required (the old Google key was hardcoded in source)
 - Free with no usage limits
-- OSM tiles need no styling: the yellow price pills stand out on them as they are
+- The base map is now OpenFreeMap's vector tiles (free, no key) in the site's colours (`public/map-style.json`, from `map-style-gen.py`), drawn by MapLibre GL 5 inside Leaflet through MapLibre's Leaflet layer, so markers stay Leaflet. MapLibre loads only on map pages, pinned with Subresource Integrity; its CSP build runs a vendored worker. Without WebGL, OSM's raster tiles stand in
+- Google Maps was weighed again in Dec 2026 and passed over: it needs a billing account and a key
 - Shows breadth of mapping library experience (Google Maps on other projects)
 
 ### Hash Routing vs History API
@@ -127,11 +130,12 @@ Kept session-based auth instead of switching to JWT because:
 | `POST`   | `/api/auth/demo`        | No   | Sign in to a private copy of the demo account |
 | `POST`   | `/api/auth/logout`      | No   | Log out                  |
 | `GET`    | `/api/listings`         | No   | All listings; with `?near=lat,lng` (and optional `within` meters, `limit`) the nearest first, each with its `distance` |
-| `GET`    | `/api/listings/search`  | No   | Search by title; takes `?near` too |
+| `GET`    | `/api/listings/search`  | No   | Search by title; takes `?near` too, and `?featured=1` |
 | `GET`    | `/api/listings/:id`     | No   | Single listing           |
 | `POST`   | `/api/listings`         | Yes  | Create listing           |
 | `PUT`    | `/api/listings/:id`     | Yes  | Update own listing       |
 | `DELETE` | `/api/listings/:id`     | Yes  | Delete own listing       |
+| `POST`   | `/api/listings/:id/feature` | Yes | Feature own listing for 1, 7 or 30 days (nothing charged) |
 | `GET`    | `/api/profile`          | Yes  | User profile + data      |
 | `POST`   | `/api/favorites/:id`    | Yes  | Add favorite             |
 | `DELETE` | `/api/favorites/:id`    | Yes  | Remove favorite          |
