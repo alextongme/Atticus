@@ -358,32 +358,108 @@ var NO_IMAGE_ICON = '<svg width="32" height="32" fill="none" stroke="currentColo
 
 function categoryLabel(key) { return CATEGORIES[key] || key || 'Other'; }
 
+// A save is kept on the person (favoriteListings). Sample listings never record
+// who saved them, so their favoriteUsers cannot say.
+function isSaved(l) {
+  return !!(state.user && (state.user.favoriteListings || []).indexOf(l._id) >= 0);
+}
+
+// A card is a white sheet with its top-right corner folded. The title's link
+// stretches over the whole sheet (.card-link::after), so the save heart can be
+// a real button beside it rather than a button inside a link.
 function listingCard(l) {
   var imgHtml = (l.images && l.images.length)
     ? '<img class="card-image" src="' + escapeHtml(l.images[0]) + '" alt="" loading="lazy">'
     : '<div class="card-no-image">' + NO_IMAGE_ICON + '</div>';
-  var watching = l.favoriteUsers ? l.favoriteUsers.length : 0;
 
-  return '<a href="#/listing/' + l._id + '" class="listing-card" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
-    '<div class="card-photo"><div class="card-media">' + imgHtml + '</div>' + priceTag(l.price) + '</div>' +
-    '<div class="card-body">' +
-      '<span class="card-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
-      '<h3 class="card-title">' + escapeHtml(l.title) + '</h3>' +
-      '<p class="card-meta">' + escapeHtml(l.sellerName || l.username) + ' &middot; ' + watching + ' watching</p>' +
+  return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
+    '<div class="card-sheet folded">' +
+      '<div class="card-media">' + imgHtml + '</div>' +
+      '<div class="card-body">' +
+        '<div class="card-top">' +
+          '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + '</span>' +
+          '<button type="button" class="card-save" aria-pressed="' + isSaved(l) + '" aria-label="Save ' + escapeHtml(l.title) + '">' +
+            '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg>' +
+          '</button>' +
+        '</div>' +
+        '<h3 class="card-title"><a href="#/listing/' + l._id + '" class="card-link">' + escapeHtml(l.title) + '</a></h3>' +
+        '<p class="card-meta">' + escapeHtml(categoryLabel(l.category)) + '</p>' +
+      '</div>' +
     '</div>' +
-  '</a>';
+  '</article>';
+}
+
+// The hearts on every card inside `root`. Signed out, a heart sends the person
+// to log in. Signed in, it turns on at once and turns back if the save fails.
+function bindSaveButtons(root) {
+  root.addEventListener('click', async function(e) {
+    var btn = e.target.closest('.card-save');
+    if (!btn || btn.dataset.busy) return;
+    if (!state.user) { showToast('Log in to save listings', 'error'); router.navigate('/login'); return; }
+    var id = btn.closest('.listing-card').dataset.id;
+    var on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.dataset.busy = 'true';
+    try {
+      await (on ? API.addFavorite(id) : API.removeFavorite(id));
+      var favs = (state.user.favoriteListings || []).filter(function(f) { return f !== id; });
+      if (on) favs.push(id);
+      state.user.favoriteListings = favs;
+      showToast(on ? 'Added to favorites' : 'Removed from favorites');
+    } catch (err) {
+      btn.setAttribute('aria-pressed', String(!on));
+      showToast(err.message, 'error');
+    } finally {
+      delete btn.dataset.busy;
+    }
+  });
+}
+
+// --- Distance: how far a listing is from the person, as a walk ---
+var WALK_M_PER_MIN = 80;
+var WALK_MAX_MIN = 30;   // past this, miles
+var NEAR_MAX_MILES = 50; // past this, no distance: someone in another city sees none
+
+function metersBetween(a, b) {
+  var rad = Math.PI / 180;
+  var dLat = (b.lat - a.lat) * rad;
+  var dLng = (b.lng - a.lng) * rad;
+  var h = Math.pow(Math.sin(dLat / 2), 2) +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.pow(Math.sin(dLng / 2), 2);
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+// "6 min walk", "4.2 mi", or '' when too far to be "near".
+function walkText(meters) {
+  var minutes = Math.max(1, Math.round(meters / WALK_M_PER_MIN));
+  if (minutes <= WALK_MAX_MIN) return minutes + ' min walk';
+  var miles = Math.round(meters / 1609.344 * 10) / 10;
+  if (miles > NEAR_MAX_MILES) return '';
+  return (miles < 10 ? miles.toFixed(1) : Math.round(miles)) + ' mi';
+}
+
+// Once the person's location is known, each card's last line leads with the walk.
+function showWalks(root, listings, loc) {
+  listings.forEach(function(l) {
+    if (!hasCoords(l)) return;
+    var walk = walkText(metersBetween(loc, { lat: Number(l.latitude), lng: Number(l.longitude) }));
+    var meta = walk && root.querySelector('[data-id="' + l._id + '"] .card-meta');
+    if (meta) meta.textContent = walk + ' \u00b7 ' + categoryLabel(l.category);
+  });
 }
 
 // --- Loading skeletons: the page's shape, pulsing, while data loads ---
 var LOADING_TEXT = '<span class="visually-hidden">Loading…</span>';
 
 function skeletonCards(n) {
-  var card = '<div class="skeleton-card" aria-hidden="true">' +
+  var card = '<div class="skeleton-card paper" aria-hidden="true"><div class="card-sheet folded">' +
     '<span class="skeleton skeleton-media"></span>' +
-    '<span class="skeleton skeleton-line is-sm"></span>' +
-    '<span class="skeleton skeleton-line is-lg"></span>' +
-    '<span class="skeleton skeleton-line is-price"></span>' +
-  '</div>';
+    '<div class="card-body">' +
+      '<span class="skeleton skeleton-line is-price"></span>' +
+      '<span class="skeleton skeleton-line is-lg"></span>' +
+      '<span class="skeleton skeleton-line is-sm"></span>' +
+    '</div>' +
+  '</div></div>';
   return LOADING_TEXT + new Array(n + 1).join(card);
 }
 
@@ -686,6 +762,7 @@ function resultsPage(opts) {
         ? listings.map(listingCard).join('') + '<p class="empty" id="catEmpty" hidden></p>'
         : opts.emptyHtml;
       grid.removeAttribute('aria-busy');
+      bindSaveButtons(grid);
       // Show only the listings in `cat`; the map follows with shown[].
       function showCat() {
         var count = 0;
@@ -795,6 +872,7 @@ function resultsPage(opts) {
       // keeps the full view rather than an empty map.
       getLocation().then(function(loc) {
         if (loc.fallback || currentMap !== map) return;
+        showWalks(grid, listings, loc);
         L.circleMarker([loc.lat, loc.lng], {
           radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
         }).addTo(map);
@@ -836,15 +914,16 @@ function resultsPage(opts) {
         var pill = pillFor(id);
         if (pill) pill.classList.add('is-active');
         card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
-        card.focus({ preventScroll: true });
+        card.querySelector('.card-link').focus({ preventScroll: true });
       }
 
+      // focusin/focusout bubble from the link and the heart inside the card.
       $$('.listing-card').forEach(function(card) {
         var id = card.dataset.id;
         card.addEventListener('mouseenter', function() { setHover(id, true); });
         card.addEventListener('mouseleave', function() { setHover(id, false); });
-        card.addEventListener('focus', function() { setHover(id, true); });
-        card.addEventListener('blur', function() { setHover(id, false); });
+        card.addEventListener('focusin', function() { setHover(id, true); });
+        card.addEventListener('focusout', function(e) { if (!card.contains(e.relatedTarget)) setHover(id, false); });
       });
 
       // Category chips, from the categories these listings actually have.
@@ -1028,6 +1107,7 @@ function listingDetailPage(params) {
           favBtn.addEventListener('click', async function() {
             try {
               await API.addFavorite(l._id);
+              if (!isSaved(l)) state.user.favoriteListings = (state.user.favoriteListings || []).concat(l._id);
               this.innerHTML = '<svg width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg> Saved';
               this.disabled = true;
               showToast('Added to favorites');
@@ -1265,6 +1345,7 @@ var profilePage = requireAuth(function() {
       try {
         var data = await API.getProfile();
         var u = data.user, listings = data.listings, favs = data.favorites;
+        if (state.user) state.user.favoriteListings = u.favoriteListings || [];
         $('#profileContent').innerHTML =
           '<div class="profile-header">' +
             '<div class="profile-greeting"><h1>Hello, ' + escapeHtml(firstName(u.name || u.username)) + '</h1><p>' + escapeHtml(u.email || '') + '</p></div>' +

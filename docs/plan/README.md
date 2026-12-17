@@ -75,6 +75,12 @@ in the corner before). Header height is `--nav-h`.
 **1.3 Listing cards.** White card, folded top-right corner, square photo, bold price, heart, one-line
 title, then "6 min walk" when the distance is known (distance ÷ 80 m a minute; miles past 30 minutes). The
 neighbourhood name arrives in step 2.5.
+*Done 2026-12-17.* The title's link stretches over the card, so the heart is a real button beside it. A
+heart reads the person's saves (`favoriteListings` on the user; sample listings never record who saved
+them); signed out, it sends you to log in. The distance is worked out in the browser from the location
+the map already asks for. My calls, not Alex's: the last line keeps the category ("6 min walk ·
+Electronics", or just "Electronics" before the location is known) until 2.5 brings the neighbourhood,
+and past 50 miles it shows no distance, so a visitor in another city doesn't see "2,400 mi" on every card.
 
 **1.4 Home page.** `#/` becomes the marketplace itself for everyone, signed in or not: the hero ("Unfold
 your neighborhood." plus the origami map), "Just listed near you", the "Make an offer" banner, "Under

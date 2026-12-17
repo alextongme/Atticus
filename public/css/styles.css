@@ -781,22 +781,19 @@ h3 { font-size: 1.05rem; }
 .listings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 2rem 1.25rem;
+  gap: 1.25rem;
 }
 .chips:empty + .listings-grid { margin-top: 1.5rem; }
 
-/* Cards: photo first, flat, no box. */
-.listing-card {
-  display: block;
-  color: var(--ink);
-}
+/* Cards: a white sheet with a folded corner (.folded), lying on the page
+   (.paper on the card). Square photo, then price and heart, title, distance. */
+.listing-card { min-width: 0; }
 .listing-card[hidden] { display: none; }
-.listing-card.is-marked { outline: 2px solid var(--coral-dark); outline-offset: 6px; }
+.listing-card.is-marked { outline: 2px solid var(--coral-dark); outline-offset: 4px; }
+.card-sheet { height: 100%; background: var(--white); }
 
-.card-photo { position: relative; }
-.card-photo .price-tag { position: absolute; left: 0.5rem; bottom: 0.5rem; }
 .card-media {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   background: var(--paper-dark);
 }
@@ -811,29 +808,62 @@ h3 { font-size: 1.05rem; }
   opacity: 0.5;
 }
 
-.card-body { padding: 0.75rem 0.15rem 0; }
-.card-category {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--muted);
+.card-body { padding: 0.6rem 0.4rem 0.9rem 0.9rem; }
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
-.card-title {
-  font-family: var(--font);
-  font-size: 1rem;
-  font-weight: 700;
+.card-price {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.01em;
-  line-height: 1.3;
-  margin: 0.2rem 0 0.3rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
+/* Above the stretched link, so a click saves instead of opening the listing. */
+.card-save {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.card-save[aria-pressed="true"] { color: var(--coral-dark); }
+.card-save[aria-pressed="true"] svg { fill: currentColor; }
+
+.card-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.card-link {
+  display: block;
+  padding-right: 0.5rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The whole sheet opens the listing. The sheet (.folded) is the containing
+   block, so the link's own overflow does not clip this. */
+.card-link::after { content: ''; position: absolute; inset: 0; }
+.card-link:focus-visible { outline: none; }
+.listing-card:has(.card-link:focus-visible) { outline: var(--focus-ring); outline-offset: 4px; }
 .card-meta {
-  font-size: 0.82rem;
+  margin-top: 0.25rem;
+  padding-right: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--muted);
-  margin-top: 0.1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1223,7 +1253,9 @@ h3 { font-size: 1.05rem; }
 .skeleton-line.is-lg { width: 85%; }
 .skeleton-line.is-xl { width: 70%; height: 1.6rem; }
 .skeleton-line.is-price { width: 30%; height: 1.1rem; }
-.skeleton-card .skeleton-media + .skeleton-line { margin-top: 0.9rem; }
+.skeleton-card .skeleton-media { aspect-ratio: 1 / 1; }
+.skeleton-card .skeleton-line { margin-top: 0; margin-bottom: 0.6rem; }
+.skeleton-card .skeleton-line.is-price { margin-top: 0.4rem; }
 .skeleton-gallery { aspect-ratio: 4 / 3; }
 .skeleton-button { height: 2.9rem; margin-top: 1.25rem; }
 .skeleton-row { height: 92px; margin-bottom: 0.75rem; }
@@ -1602,8 +1634,8 @@ a:focus-visible { color: var(--coral-ink); }
 .footer-social a:focus-visible { color: var(--white); }
 .detail-back:focus-visible { color: var(--ink); }
 .seller a:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
-.listing-card:focus-visible { color: var(--ink); outline-offset: 6px; }
-.listing-card:focus-visible .card-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.card-link:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.card-save:focus-visible { outline-offset: -4px; }
 .chip[aria-pressed="false"]:focus-visible { border-color: var(--muted); color: var(--ink); }
 .btn-coral:focus-visible { background: var(--coral-hover); color: var(--ink); }
 .btn-outline:focus-visible { border-color: var(--ink); color: var(--ink); }
@@ -1626,8 +1658,8 @@ a:focus-visible { color: var(--coral-ink); }
   .footer-social a:hover { color: var(--white); }
   .detail-back:hover { color: var(--ink); }
   .seller a:hover { color: var(--ink); text-decoration-color: currentColor; }
-  .listing-card:hover { color: var(--ink); }
-  .listing-card:hover .card-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .listing-card:hover .card-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .card-save:hover { color: var(--coral-ink); }
   .price-marker:hover .price-pill { color: var(--ink); background: var(--coral); border-color: var(--coral-dark); }
   .chip[aria-pressed="false"]:hover { border-color: var(--muted); color: var(--ink); }
   .btn-coral:not(:disabled):hover { background: var(--coral-hover); color: var(--ink); }
