@@ -228,8 +228,10 @@ walk only if location is already allowed, like the home page.
 other people a point shifted by up to about 150 m, the same shift every time for one listing, and the
 listing page shows a circle with "Approximate location". The seller still sees and stores the exact point.
 *Done 2026-12-17.* `shiftedPoint()` in `lib/geo.js` moves the point 40 to 150 m, picked by an HMAC of the
-listing id under `SESSION_SECRET`, so it is stable and can't be worked back from the open code. Answers to
-anyone but the seller also round `distance` to 100 m and never carry the GeoJSON `location`. The listing
+exact point under `SESSION_SECRET`, so it is stable and can't be worked back from the open code. It is
+stored as `approxLocation`, and every distance search runs on it, so asking "within 30 m of here?" over and
+over can't close in on the real spot. Answers to anyone but the seller also round `distance` to 100 m and
+never carry either GeoJSON point. The listing
 page draws a 150 m circle and no pin. Note: today only seed listings (made-up sellers) are ever seen by
 someone else, since a visitor's own listings stay in their sandbox; this is ready for when that changes.
 Walk times on other people's listings are worked out from the moved point, so they can be off by about

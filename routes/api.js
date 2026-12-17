@@ -8,7 +8,7 @@ const { getDB } = require('../lib/dbConnect');
 const { ensureDemoData } = require('../lib/seed');
 const { visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } = require('../lib/sandbox');
 const messages = require('../lib/messages');
-const { toPoint, withLocation, shiftedPoint } = require('../lib/geo');
+const { toPoint, withLocation, approximatePoint } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
 const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
 const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
@@ -209,10 +209,11 @@ function readNear(query) {
 
 // The listings a filter lets through: all of them, or with ?near the nearest
 // first, found by MongoDB's 2dsphere index (lib/dbConnect.js creates it).
+// Distances are to each listing's approximate point (see publicListing).
 async function findListings(db, filter, near) {
   const listings = db.collection('listings');
   if (!near) return listings.find(filter).toArray();
-  const geoNear = { near: near.point, key: 'location', distanceField: 'distance', spherical: true, query: filter };
+  const geoNear = { near: near.point, key: 'approxLocation', distanceField: 'distance', spherical: true, query: filter };
   if (near.within) geoNear.maxDistance = near.within;
   const found = await listings.aggregate([{ $geoNear: geoNear }, { $limit: near.limit }]).toArray();
   return found.map(l => ({ ...l, distance: Math.round(l.distance) }));
@@ -309,7 +310,7 @@ async function searchListings(db, filter, search) {
     ]);
     return { listings: page, total };
   }
-  const geoNear = { near: search.near.point, key: 'location', distanceField: 'distance', spherical: true, query: filter };
+  const geoNear = { near: search.near.point, key: 'approxLocation', distanceField: 'distance', spherical: true, query: filter };
   if (search.near.within) geoNear.maxDistance = search.near.within;
   const sorted = search.sort === 'nearest' ? [] : [{ $sort: SORTS[search.sort] }];
   const [page, counted] = await Promise.all([
@@ -329,17 +330,16 @@ async function searchListings(db, filter, search) {
 //   hides them on any older row still holding them.
 // - It names its New York neighbourhood (null outside lib/neighborhoods.js),
 //   worked out from the exact point.
-// - Only the seller sees the exact point. Anyone else gets it moved 40 to
-//   150 m (lib/geo.js shiftedPoint), marked `approximate`, with a distance
-//   rounded to 100 m, so the answers can't be used to find the real spot.
-//   The GeoJSON `location` copy never leaves the server.
-const LOCATION_KEY = process.env.SESSION_SECRET || 'atticus-dev-location-key';
-
-function publicListing({ email, tel, location, ...listing }, viewerId) {
+// - Only the seller sees the exact point. Anyone else gets the approximate
+//   one, 40 to 150 m off (lib/geo.js), marked `approximate`, with a distance
+//   rounded to 100 m. Distance searches run on the approximate point too
+//   (findListings, searchListings), so no answer can find the real spot.
+//   Neither GeoJSON copy leaves the server.
+function publicListing({ email, tel, location, approxLocation, ...listing }, viewerId) {
   const shown = { ...listing, neighborhood: neighborhoodOf(listing.latitude, listing.longitude), approximate: false };
   const own = viewerId && listing.sellerId === String(viewerId);
   if (own || typeof listing.latitude !== 'number' || typeof listing.longitude !== 'number') return shown;
-  Object.assign(shown, shiftedPoint(listing.latitude, listing.longitude, listing._id, LOCATION_KEY), { approximate: true });
+  Object.assign(shown, approximatePoint({ ...listing, approxLocation }), { approximate: true });
   if (typeof listing.distance === 'number') shown.distance = Math.round(listing.distance / 100) * 100;
   return shown;
 }

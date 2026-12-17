@@ -116,7 +116,8 @@ test('?near lists the nearest listings first, each with its distance', async () 
   assert.equal(near.status, 200);
   assert.equal(near.body.length, all.body.length);
   assert.equal(near.body[0].title, 'Korilakkuma Plush Collectible');
-  assert.equal(near.body[0].distance, 0);
+  // Measured to its approximate point, 40 to 150 m from the real one.
+  assert.ok(near.body[0].distance <= 200);
   const distances = near.body.map(l => l.distance);
   assert.deepEqual(distances, [...distances].sort((a, b) => a - b));
 
@@ -214,6 +215,14 @@ test('only the seller sees a listing\'s exact point; others get one 40 to 150 m 
   // Distances to other people's listings come rounded to 100 m.
   const near = await searchFor(`near=${PLUSH}&within=5000`);
   assert.ok(near.listings.every(l => l.distance % 100 === 0));
+
+  // A distance search runs on the approximate point, so it can't be used to
+  // close in on the exact one: 30 m round the real spot finds nothing.
+  const sofa = l => l.title === stored.title;
+  const atExact = await searchFor(`near=${stored.latitude},${stored.longitude}&within=30`);
+  assert.ok(!atExact.listings.some(sofa));
+  const atShown = await searchFor(`near=${seen[0].latitude},${seen[0].longitude}&within=30`);
+  assert.ok(atShown.listings.some(sofa));
 });
 
 test('search matches the description as well as the title', async () => {
