@@ -51,6 +51,9 @@ each item is a place a better picture could go in. Code marks them `TODO(graphic
 - [ ] **Home hero, realistic.** An image model with Odysseus's free Origami style prompt (`styles.json`,
   slug `origami`); the render costs money. Keep the four prices ($70, $110, $650, $180) and Atticus on the
   map. Replace `public/images/hero-map.webp` (1440 × 560, transparent).
+- [ ] **Share card and icons, designed.** `public/og-image.jpg` (1200 × 630), `favicon.svg`,
+  `favicon-32.png` and `apple-touch-icon.png` (180) are code-drawn from Atticus's head and the hero by
+  `atticus-icons-gen.py`. Fine as they are; swap in designed ones if you want them.
 
 ## Part 1: the Crease look and the name Atticus (no behaviour changes)
 
@@ -136,6 +139,12 @@ Graph tags, the JSON-LD name, the no-JavaScript line), the README and `REVAMP.md
 file-header comments becomes Atticus. Look at every page at phone, tablet and desktop widths, and under
 reduced motion. Then `git grep -i bargain` should show only the address, the repo name, the hidden names
 and the old mockups.
+*Done 2026-12-17, but for the README screenshots.* `atticus-icons-gen.py` writes the favicon (head on a
+white tile), the page for the 32 px and 180 px icons, and the share card (logo, headline, the origami
+map); its docstring has the render commands. `REVAMP.md`'s design section is rewritten for Crease. The
+README's two screenshots (and their captions, which still say BarGain) are retaken after Part 2, which
+changes what they would show. `git grep -i bargain` now shows only those two captions, history ("was
+BarGain", the 2016 title art), the address, the repo name and the hidden names.
 
 **1.8 The outside names flip together.** Only when the new look is live, and only on Alex's say.
 - *Address.* Alex adds `atticus.alextong.me` to the Vercel project and sets `bargain.alextong.me` to

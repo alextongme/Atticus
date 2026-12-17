@@ -1,5 +1,5 @@
 /* ============================
-   BarGain — API Client
+   Atticus — API Client
    ============================ */
 
 function nearQuery(sep, near) {

@@ -1,8 +1,8 @@
-# BarGain Revamp — Architecture & Design Decisions
+# Atticus (was BarGain): Architecture & Design Decisions
 
 ## Overview
 
-BarGain was rebuilt from a 2016 Express/EJS/MongoDB app into a modern single-page application while preserving the original concept: a geolocation-based buy/sell marketplace.
+Atticus began in 2016 as BarGain, an Express/EJS/MongoDB app, and was rebuilt into a single-page application that keeps the original idea: a buy-and-sell marketplace built around where you are. It was renamed Atticus in December 2026.
 
 ## Architecture
 
@@ -22,54 +22,45 @@ BarGain was rebuilt from a 2016 Express/EJS/MongoDB app into a modern single-pag
 
 ## Design System
 
-### Direction: stoop sale
-The neon price stickers from a stoop sale (pink, yellow, green, blue) on a cool white, with deep grape ink for text. Chosen 2026-12-11 so BarGain no longer shares the orange, cream and ink of alextong.me. The live tokens are in `:root` at the top of `public/css/styles.css`.
+### Direction: Crease (folded paper)
+Navy ink on cool grey paper, one coral for action, mint for quiet panels, and origami as the one ornament: a sheet with its top-right corner folded down. Chosen 2026-12-17 over the "stoop sale" neon stickers, and the app was renamed Atticus the same day. Atticus is also the mascot, a black cat folded from paper. The mockup it was built from is `docs/visual-directions/CreaseHome.dc.html`; the plan, step by step, is `docs/plan/README.md`. The live tokens are in `:root` at the top of `public/css/styles.css`.
 
 ### Typography
-- **Bricolage Grotesque** (weight 400–800) for headings, the logo and prices; **Figtree** for text and controls. Replaced Anybody on 2026-12-11: stretching Anybody to 135–150% wide made the headlines look squashed. (Anybody itself had replaced Sora and Outfit earlier that day.)
-- **Permanent Marker** only for prices, written on the price stickers.
-- Small labels (categories) are sentence case, not tracked capitals.
+- **Sora** (400–800) for everything, prices included. Prices are bold text, not stickers.
+- **Space Mono** only on receipts: the home page's offer and a conversation's deal.
+- Small labels are sentence case; receipts are the one place for capitals.
 
 ### Colour tokens
 | Token | Value | Usage |
 |---|---|---|
-| `--paper` | `#F7F5FC` | Page background |
-| `--paper-dark` | `#EEEAF8` | Image wells, skeletons, nav hover |
-| `--white` | `#FFFFFF` | Cards, inputs, the buy box |
-| `--pink` | `#D4145A` | Primary button, prices, active states |
-| `--pink-hover` | `#B00F4A` | Primary button hover, link hover |
-| `--pink-soft` | `#FFE3EE` | First step-icon tile |
-| `--yellow` | `#FFD23F` | Map price pills (the price stickers) |
-| `--yellow-soft` | `#FFF5CC` | Second step-icon tile |
-| `--green` | `#12A15E` | The hero badge dot |
-| `--green-soft` | `#DDF5E8` | Third step-icon tile |
-| `--blue` | `#2F6BF0` | The "you are here" dot |
-| `--ink` | `#231942` | Text, focus ring, outline-button hover |
-| `--ink-light` | `#43376A` | Secondary text, nav links |
-| `--muted` | `#6E6789` | Labels, categories, hints |
-| `--border` | `#E2DDF0` | 1px borders |
-| `--border-light` | `#ECE9F6` | Dividers |
+| `--ink` | `#1A2748` | Text, headings, the footer, the selected category |
+| `--muted` | `#55627F` | Secondary text (6.1:1 on white) |
+| `--paper` | `#E9EEF2` | The page |
+| `--paper-dark` | `#DDE4EA` | Photo wells, skeletons |
+| `--white` | `#FFFFFF` | Sheets: cards, forms, the buy box, receipts |
+| `--coral` | `#FF6B5C` | Primary buttons, a picked map tag; always with navy text (5.3:1) |
+| `--coral-dark` | `#D4483A` | The fold's dark side, a saved heart, rings; never text (4.4:1) |
+| `--coral-ink` | `#C23B2E` | Coral as text (5.3:1 on white) |
+| `--mint` | `#BFE6E0` | The offer banner, step icons |
+| `--border` | `#C3CED6` | Dividers |
+| `--field-edge` | `#7A879F` | Form field edges (3:1) |
 
-Pink passes 4.5:1 as text on both `--paper` and white, and white text passes on it.
+White text never sits on coral (2.8:1). Every text pair was measured on 2026-12-17 and passes 4.5:1.
 
-### The four rules
-1. **Each colour has a job.** Pink on the primary button, prices and active states (selected chip, active price pill, selected thumbnail); yellow on the map's price pills; blue only for "you are here"; the soft tints only behind the step icons. No colour washes behind text.
-2. **One shadow, for things that float.** `--shadow-float: 0 10px 30px rgba(35,25,66,0.10), 0 1px 3px rgba(35,25,66,0.06)` on the toast, map popups, the sticky buy box, the open mobile menu and the corner links. Everything else is flat with a 1px border. Nothing lifts on hover.
-3. **Hover only where there is a mouse, and always mirrored on focus.** Every hover effect sits in one `@media (hover: hover) and (pointer: fine)` block, and each has the same look on `:focus-visible`. Touch screens never get a stuck hover.
-4. **One focus ring.** `:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }`, ink so it shows on pink buttons and on the map. Form fields draw their own: pink border plus `0 0 0 3px rgba(212,20,90,0.22)`.
+### The rules
+1. **Sheets fold, nothing else decorates.** A sheet of paper (a card, a form, the buy box, the offer banner, a map tag) gets `.folded`: a clip-path cuts the top-right corner and a gradient flap lies over it. Its shadow, `--shadow-paper` (a `drop-shadow` filter), goes on the parent as `.paper`, because the clip-path would cut off a shadow on the sheet itself. Things that float (the toast, the open menu, popups) keep `--shadow-float`.
+2. **Square corners everywhere.**
+3. **Hover only where there is a mouse, and always mirrored on focus.** Every hover effect sits in one `@media (hover: hover) and (pointer: fine)` block, and each has the same look on `:focus-visible`.
+4. **One focus ring:** 2px navy. A card's ring goes round the whole card (`:has(.card-link:focus-visible)`).
 
 ### Key patterns
-- **Split map (browse and search).** At 1024px and wider the results sit in a list column with a sticky map on the right (40%); below that the map stacks above the list. A count heading and category chips sit over the grid.
-- **Price pills.** Map markers are `L.divIcon`s with a 0×0 icon and a pill centred on the point by CSS. Pills are yellow, like price stickers. Hovering or focusing a card lights its pill pink; clicking a pill marks and scrolls to its card. Pills that would overlap merge into one ("$85 +3", the lowest price and how many more), worked out again on every zoom; clicking a merged pill zooms in until its pills come apart, without letting any leave the map. Below zoom 16 only; Enter and Space press a pill, since Leaflet 1.9's own Enter handling never reaches the click.
-- **Map tiles in colour.** Plain OpenStreetMap tiles. They were greyed with a CSS filter until 2026-12-11; the yellow pills with an ink border stand out on the coloured map. CARTO's Positron tiles were the plan, but CARTO now returns "API key required" tiles without a key.
-- **Listing page.** Large 4:3 gallery with thumbnails, beside a buy box that sticks only when the window is at least 800px tall (a sticky box taller than the window would hide its own bottom). The main photo is shown whole (`object-fit: contain`), as on eBay, so a tall shot keeps its top and bottom; the credit for the photo on screen sits under the thumbnails.
-- **Sample photos.** Each sample listing has 3–5 photos of one real item, taken by its owner and shared on Flickr under CC BY, CC BY-SA or public domain terms: phone shots on floors, tables and driveways, as on a resale site, instead of the stock photos used before 2026-12-11. They are resized to 1000px and kept in `public/images/listings/`; `lib/listingPhotos.json` holds each photo's credit, which the listing page shows.
-- **Skeletons, not spinners,** on browse, search, the listing page and the profile, with `aria-busy` and hidden "Loading…" text.
-- **Photo dropzone** on the sell form: the real file input stays focusable; its label is the drop target.
-- **Landing hero.** Two columns at 1024px and wider: the pitch on the left, a CSS-only map fragment (in OpenStreetMap's colours) with real demo listings floating over it on the right, sized in container query units so it scales down to phones. NYC street footage (`public/videos/nyc.mp4`, 854px wide, no audio, about 4 MB) plays behind the whole hero at 18% opacity (6% until 2026-12-11); it is left out of the page under reduced motion.
-
-- **Price stickers.** Every price (cards, the hero cards, the listing page, offers, the agreed price) is written in marker on a round neon sticker, tilted, overlapping the photo's corner. Colour comes from a hash of the listing id, so neighbouring cards mix and a listing keeps its colour; offers are pink (yours) or yellow (theirs), an agreed price is green. The stickers use lighter neon tints (`--sticker-*`) so ink text passes contrast on all four.
-- **Messages.** "Message [seller]" on the listing page starts a conversation; `#/messages` is the inbox (unread count in the navbar) and `#/messages/:id` the conversation, with a side panel to propose a price, accept it, and then pick a way to pay (Venmo, PayPal, Cash App, Apple Pay, card, cash at pickup; for show, nothing is charged). Every other account is a sample account, so it answers by itself (`lib/messages.js`): one reply to the first message, a seller takes 85% of the asking price or more, a buyer pays up to 95%, anything else gets a counter halfway between. The demo account starts with two buyer conversations. Conversations live in the visitor's sandbox and expire with it.
+- **Listing cards.** A white folded sheet: square photo, bold price, a save heart, a one-line title, then "6 min walk" once the location is known (80 m a minute; miles past 30 minutes; nothing past 50 miles). The title's link stretches over the card (`::after`), so the heart is a real button beside it, not a button inside a link.
+- **Map tags.** As in the hero picture: a paper diamond pin whose tip is the point, and a white folded tag beside it. Yellow pins; the one under the pointer, picked, or tied to a hovered card turns coral. Tags that would overlap merge ("$85 +3"), worked out again on every zoom.
+- **Home.** The origami hero (`public/images/hero-map.webp`, drawn by `docs/visual-directions/assets-src/crease-hero-gen.py`, with Atticus sitting on the map), the newest listings, the "Make an offer" banner with its receipt, and "Under $50". The home page never asks for the location; walk times appear only if it was already allowed.
+- **Browse and search.** At 1024px and wider the results sit in a list column beside a sticky map (40%). On browse the category bar is the filter and works in place; search has chips drawn like the bar.
+- **Receipts.** Space Mono on a white slip, dashed rules, a torn bottom edge, tilted a degree or two. The home page's offer and a conversation's deal (before a price is agreed and after) use the same `.receipt`.
+- **Atticus.** The head is the logo (`atticus-head.svg`); the whole cat sits on the hero map, beside the About intro and over every empty state and the not-found page. On the navy footer he gets a thin lit edge instead of a tile. The favicon puts his head on a white tile, since a dark head vanishes on a dark tab.
+- **Skeletons, not spinners,** in the shape of the page, with `aria-busy` and hidden "Loading…" text.
 
 ### Motion
 Short entrance fades only. Under `prefers-reduced-motion: reduce`, animations and transitions drop to ~0, smooth scrolling turns off, skeletons stop pulsing, and Leaflet's zoom, fade and marker animations are switched off.

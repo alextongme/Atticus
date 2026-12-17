@@ -1,14 +1,14 @@
-# BarGain
+# Atticus
 
 [![CI](https://github.com/alextongme/BarGain/actions/workflows/ci.yml/badge.svg)](https://github.com/alextongme/BarGain/actions/workflows/ci.yml)
 
-*"The only bar that doesn't sell alcohol."* A local marketplace: post things for sale and browse what's near you on a live map, with each listing's price pinned where it is.
+A marketplace for your neighborhood: post things for sale, find what is a short walk away on a live map, make an offer, and meet in public to swap. Atticus, the mascot, is a black cat folded from paper. (Until December 2026 this was BarGain: *"The only bar that doesn't sell alcohol."*)
 
 **Live demo: https://bargain.alextong.me/**
 
 ![BarGain's browse page, signed in to the demo account: listing cards with photos and prices on the left, and on the right a map of New York with each listing's price on it](./docs/browse.jpg)
 
-Click **or try a demo account** to sign in as the demo user, browse the map and post or edit listings. The pages come from Vercel's CDN, and the API runs as a Vercel Function on a free MongoDB Atlas cluster. The listings are sample data: seven made-up sellers around New York. Each has a gallery of real for-sale photos from [Flickr](https://www.flickr.com), shared under Creative Commons licenses and resized; every photo is credited under it on the listing page.
+Click **or look around with a sample account** on the home page to sign in as the demo user, browse the map and post or edit listings. The pages come from Vercel's CDN, and the API runs as a Vercel Function on a free MongoDB Atlas cluster. The listings are sample data: seven made-up sellers around New York. Each has a gallery of real for-sale photos from [Flickr](https://www.flickr.com), shared under Creative Commons licenses and resized; every photo is credited under it on the listing page.
 
 ## What it does
 
