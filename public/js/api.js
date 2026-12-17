@@ -41,17 +41,25 @@ const API = {
     return this.request('/api/listings/search?' + sp);
   },
   getListing(id)          { return this.request('/api/listings/' + id); },
-  createListing(formData) {
-    return fetch('/api/listings', { method: 'POST', body: formData })
+  createListing(formData) { return this.sendForm('POST', '/api/listings', formData); },
+  // The photos a listing keeps, in order, and any new ones (see routes/api.js).
+  updatePhotos(id, formData) { return this.sendForm('PUT', '/api/listings/' + id + '/photos', formData); },
+  sendForm(method, url, formData) {
+    return fetch(url, { method, body: formData })
       .then(async res => {
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error((data && data.error) || res.statusText);
         return data;
       });
   },
+  getSimilar(id)          { return this.request('/api/listings/' + id + '/similar'); },
+  reportListing(id, reason, note) { return this.request('/api/listings/' + id + '/report', { method: 'POST', body: JSON.stringify({ reason, note }) }); },
   updateListing(id, data) { return this.request('/api/listings/' + id, { method: 'PUT', body: JSON.stringify(data) }); },
   setListingStatus(id, status) { return this.request('/api/listings/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status: status }) }); },
   deleteListing(id)       { return this.request('/api/listings/' + id, { method: 'DELETE' }); },
+
+  // A person's public page
+  getUser(username)       { return this.request('/api/users/' + encodeURIComponent(username)); },
 
   // Profile & Favorites
   getProfile()            { return this.request('/api/profile'); },
@@ -68,4 +76,7 @@ const API = {
   makeOffer(id, amount)   { return this.request('/api/conversations/' + id + '/offers', { method: 'POST', body: JSON.stringify({ amount }) }); },
   answerOffer(id, offerId, accept) { return this.request('/api/conversations/' + id + '/offers/' + offerId + (accept ? '/accept' : '/decline'), { method: 'POST' }); },
   choosePayment(id, method) { return this.request('/api/conversations/' + id + '/payment', { method: 'POST', body: JSON.stringify({ method }) }); },
+  proposePickup(id, plan) { return this.request('/api/conversations/' + id + '/pickup', { method: 'POST', body: JSON.stringify(plan) }); },
+  confirmPickup(id)       { return this.request('/api/conversations/' + id + '/pickup/confirm', { method: 'POST' }); },
+  rate(id, rating, note)  { return this.request('/api/conversations/' + id + '/review', { method: 'POST', body: JSON.stringify({ rating, note }) }); },
 };

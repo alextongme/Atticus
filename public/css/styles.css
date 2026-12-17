@@ -1515,6 +1515,232 @@ h3 { font-size: 1.05rem; }
   .thread-side { order: 2; position: sticky; top: calc(var(--nav-h) + 1.5rem); }
 }
 
+/* --- Past the plan's cut line: price drops, ratings, seller pages, reports,
+   similar listings, photo and pin editing, pickup and rating on the receipt --- */
+
+/* "was $750" beside a price that dropped */
+.price-was { margin-left: 0.4em; font-size: 0.62em; font-weight: 500; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+.card-price .price-was { font-size: 0.68em; }
+.drop-badge {
+  display: inline-block;
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--mint);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+.drop-note { margin: -0.75rem 0 1.25rem; font-size: 0.9rem; font-weight: 600; }
+.tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 0.4rem; border-radius: 50%; background: var(--coral-dark); vertical-align: 0.15em; }
+
+/* Stars: five outlines with the filled five clipped to the rating. The gold
+   is 3.6:1 on white, the edge of the empty ones 3:1 against the paper. */
+.stars {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  vertical-align: -0.1em;
+  /* Space Mono draws a small star: on a receipt too, use the page's font. */
+  font-family: var(--font);
+}
+.stars::before { content: '\2605\2605\2605\2605\2605'; color: var(--border); }
+.stars-fill { position: absolute; inset: 0 auto 0 0; overflow: hidden; }
+.stars-fill::before { content: '\2605\2605\2605\2605\2605'; color: #B87A00; }
+.rating-text { margin-left: 0.45rem; font-size: 0.85rem; color: var(--muted); }
+.rating-none { font-size: 0.85rem; color: var(--muted); }
+
+/* The seller line on a listing: name over rating */
+.seller dd { display: grid; justify-items: end; gap: 0.15rem; }
+.seller-link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.seller-rating { display: inline-flex; align-items: center; }
+.thread-head a { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+
+/* Report: a quiet text button under the map, and its dialog */
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.report-dialog { width: min(440px, calc(100vw - 2rem)); }
+.report-dialog h2 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+.report-dialog .report-title { margin-bottom: 1rem; color: var(--muted); font-size: 0.9rem; }
+.report-reasons { display: grid; gap: 0.1rem; margin: 0 0 1rem; border: 0; }
+.report-reasons legend { margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; }
+.report-reason { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; font-size: 0.92rem; cursor: pointer; }
+.report-reason input { width: 18px; height: 18px; accent-color: var(--ink); }
+.report-dialog .report-fine { margin: 0.75rem 0 1.25rem; font-size: 0.82rem; color: var(--muted); }
+.form-optional { font-weight: 400; color: var(--muted); }
+
+/* More in the same category, under the listing */
+.similar { margin-top: 3.5rem; }
+
+/* A person's page */
+/* .container's own padding (later, in Responsive) would otherwise win. */
+.container.seller-page { padding-top: 2.5rem; padding-bottom: 4rem; }
+.seller-header { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.seller-avatar {
+  --fold: 18px;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  flex: none;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 2.25rem;
+  font-weight: 800;
+}
+.seller-who { flex: 1; min-width: 220px; }
+.seller-who h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 0.3rem; }
+.seller-rating-line { display: flex; align-items: center; }
+.seller-rating-line .stars { font-size: 1.2rem; }
+.seller-facts { margin-top: 0.2rem; font-size: 0.9rem; color: var(--muted); }
+.seller-own-note { margin-top: 1rem; font-size: 0.9rem; color: var(--muted); }
+.seller-section { margin-top: 2.75rem; }
+.seller-section h2 { margin-bottom: 1.25rem; font-size: 1.5rem; letter-spacing: -0.02em; }
+.seller-section h2 span { color: var(--muted); font-weight: 500; }
+.seller-empty { color: var(--muted); }
+.reviews { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.review-sheet { --fold: 18px; height: 100%; padding: 1rem 1.25rem 1.1rem; background: var(--white); }
+.review-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-right: 0.75rem; }
+.review-top time { font-size: 0.78rem; color: var(--muted); }
+.review-note { margin-top: 0.6rem; line-height: 1.5; }
+.review-who { margin-top: 0.6rem; font-size: 0.82rem; color: var(--muted); }
+.review-who a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.profile-header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* Editing: photo tiles and the pin */
+.form-hint { margin-top: 0.35rem; font-size: 0.8rem; color: var(--muted); }
+.photo-tiles { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.photo-tiles:not(:empty) { margin-bottom: 0.75rem; }
+.photo-tile { position: relative; width: 112px; border: 1px solid var(--border); background: var(--white); }
+.photo-tile img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.photo-tile-cover {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.photo-tile-actions { display: flex; border-top: 1px solid var(--border-light); }
+.photo-tile-actions button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.photo-tile-actions button + button { border-left: 1px solid var(--border-light); }
+.photo-tile-actions button:disabled { color: var(--border); cursor: default; }
+.photo-tile-actions [data-photo-remove] { color: var(--coral-ink); }
+.dropzone-compact { padding: 1rem; }
+.dropzone-compact.is-full { opacity: 0.6; cursor: default; }
+.edit-map { height: 260px; border: 1px solid var(--border); }
+.edit-map .price-marker { cursor: grab; }
+.edit-map-actions { display: flex; align-items: flex-start; gap: 0.75rem; margin-top: 0.6rem; flex-wrap: wrap; }
+.edit-map-actions .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+.edit-map-actions .form-hint { flex: 1; min-width: 200px; margin-top: 0.4rem; }
+
+/* The receipt's pickup and rating */
+.receipt-subtitle { margin-bottom: 0.5rem; font-weight: 700; letter-spacing: 0.06em; }
+.receipt-form { margin-top: 0.25rem; }
+.receipt-field { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.45rem; }
+.receipt-field label { flex: none; font-size: 0.8125rem; letter-spacing: 0.06em; }
+.receipt-field input,
+.receipt-note {
+  min-width: 0;
+  width: 100%;
+  max-width: 11.5rem;
+  padding: 0.3rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+}
+.receipt-field-wide { flex-wrap: wrap; }
+.receipt-field-wide input { max-width: none; }
+.receipt-note { display: block; max-width: none; margin: 0.5rem 0 0.25rem; resize: vertical; }
+.receipt-field input:focus-visible,
+.receipt-note:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.receipt-ok { font-weight: 700; }
+.receipt-link {
+  display: block;
+  margin: 0.5rem auto 0;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.receipt .stars { font-size: 1.15rem; }
+.rate-stars { border: 0; margin: 0; min-width: 0; }
+.rate-stars legend { margin-bottom: 0.2rem; font-weight: 700; letter-spacing: 0.06em; }
+/* Five radio buttons drawn as stars, highest first in the markup so that the
+   checked star and every one after it (to its left, on screen) fill. */
+.rate-stars-row { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
+.rate-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rate-stars label { display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.rate-stars label::before { content: '\2605'; font-family: var(--font); font-size: 1.75rem; line-height: 1; color: var(--border); transition: color 0.15s var(--ease); }
+.rate-stars input:checked ~ label::before { color: #B87A00; }
+.rate-stars input:focus-visible + label { outline: var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .rate-stars-row:hover label::before { color: var(--border); }
+  .rate-stars-row label:hover::before,
+  .rate-stars-row label:hover ~ label::before { color: #B87A00; }
+}
+
+/* In the thread: a pickup line and a rating card */
+.msg-pickup svg { flex: none; }
+.review-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  min-width: 190px;
+  padding: 0.8rem 1.1rem 0.9rem;
+  background: var(--white);
+  border: 1.5px dashed var(--border);
+  text-align: center;
+}
+.review-card .stars { font-size: 1.2rem; }
+.review-card-note { max-width: 32ch; font-size: 0.88rem; }
+
+@media (max-width: 768px) {
+  .container.seller-page { padding-top: 1.75rem; padding-bottom: 3rem; }
+  .seller-who h1 { font-size: 1.6rem; }
+  .seller-avatar { width: 64px; height: 64px; font-size: 1.75rem; }
+  .similar { margin-top: 2.5rem; }
+  .photo-tile { width: calc((100% - 1.2rem) / 3); }
+}
+
 /* --- Animations --- */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }

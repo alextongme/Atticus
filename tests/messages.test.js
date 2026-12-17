@@ -192,7 +192,7 @@ test('as the seller, accepting a buyer\'s offer agrees the price and the buyer p
   assert.equal(accepted.body.paymentMethod, 'venmo');
 });
 
-test('as the seller, a price the buyer accepts is followed by the buyer picking how to pay', async () => {
+test('as the seller, a price the buyer accepts is followed by the buyer picking how to pay and a pickup', async () => {
   const { request } = await demoUser();
   const priya = (await request('GET', '/api/conversations')).body.find(c => c.otherName === 'Priya K.');
 
@@ -200,8 +200,12 @@ test('as the seller, a price the buyer accepts is followed by the buyer picking 
   const offered = await request('POST', `/api/conversations/${priya._id}/offers`, { amount: 425 });
   assert.equal(offered.body.agreedPrice, 425);
   assert.equal(offered.body.paymentMethod, 'venmo');
-  assert.equal(last(offered.body).kind, 'payment');
-  assert.equal(last(offered.body).mine, false);
+  const [paid, pickup] = offered.body.messages.slice(-2);
+  assert.equal(paid.kind, 'payment');
+  assert.equal(paid.mine, false);
+  assert.equal(pickup.kind, 'pickup');
+  assert.equal(pickup.event, 'proposed');
+  assert.equal(offered.body.pickup.status, 'proposed');
 });
 
 test('the buyers in the demo inbox answer the seller once, unless the seller already wrote', async () => {

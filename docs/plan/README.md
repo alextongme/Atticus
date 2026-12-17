@@ -256,23 +256,50 @@ change rows that exist; they can't fill the database).
 
 --- cut line: everything above is the plan; below is optional, in order of value ---
 
+Alex, 2026-12-17: "do the optional steps too". All six built the same day, on the branch
+`atticus-finish`, with tests in `tests/marketplace.test.js`.
+
 **2.9 Public seller pages and ratings.** `#/u/:username`: name, member since, items for sale, items
 sold, average rating. After a sale each side rates the other from 1 to 5 with a short note; the sample
 accounts start with ratings and rate back by themselves.
+*Done 2026-12-17.* `GET /api/users/:username`; ratings in a `reviews` collection (`lib/reviews.js`), 16
+seed ratings between the sample sellers. The seller's name on a listing and in a conversation links to
+the page, and the account page links to your own. My calls: "after a sale" means once the buyer has
+picked how to pay (the pickup is in the future in a demo, so waiting for it would leave nothing to
+rate); a sample account rates back 5 stars with a fixed note; items sold is a seed `pastSales` count
+plus sales in the demo; a copy of the demo account keeps the demo account's ratings. A visitor's
+ratings sit in their sandbox like everything else they make.
 
 **2.10 Edit photos and location.** Today an edit changes five text fields only. Let the seller add,
 remove and reorder photos and move the pin.
+*Done 2026-12-17.* `PUT /api/listings/:id/photos` takes the kept photos in order plus new files; a dropped
+upload's row is deleted, and a sample photo's credit moves with it. The edit form has photo tiles (arrow
+buttons to move, a cross to remove, the first is the cover) and a map: drag the pin, click the map, or
+"Use my location". A moved pin gets a new approximate point.
 
 **2.11 Price drops.** Lowering a price keeps the old one. Cards show "was $80", and the account page
 flags a saved listing whose price fell.
+*Done 2026-12-17.* `previousPrice` and `priceDroppedAt` on the row. My call: a second drop keeps the
+first price (80, 70, 60 shows "was $80"), and raising it back to that price or above clears it. The
+Chesterfield (was $750) and the Bluetooth speaker (was $35) start dropped, and the demo account has the
+sofa saved, so the favorites tab shows the flag.
 
 **2.12 Pickup plan.** After a price is agreed, the buyer proposes a day, a time and a public place; the
 seller confirms. It prints on the receipt.
+*Done 2026-12-17.* Kept as the date and time typed (New York's calendar, today to 60 days out), not one
+instant. A sample seller confirms at once; a sample buyer proposes one two days out right after paying,
+and Kwame's armchair thread in the demo inbox starts with a Saturday 10 AM proposal for the demo account
+to confirm. The buyer can change it.
 
 **2.13 Similar listings** on the listing page: same category, nearest first.
+*Done 2026-12-17.* `GET /api/listings/:id/similar`, up to six, nearest to the listing (newest when it has
+no place), still for sale for this visitor.
 
 **2.14 Report a listing.** A Report button with a reason. The report is stored and the listing is hidden
 from that visitor.
+*Done 2026-12-17.* Six reasons and an optional note, in a `reports` collection. The listing joins the
+account's `hiddenListings` (kept on the user and the session), which `visibleListings` leaves out
+everywhere. Signed out, Report sends you to log in.
 
 ## Not doing, and why
 

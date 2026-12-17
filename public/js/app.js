@@ -183,6 +183,15 @@ var CONDITIONS = {
   fair: 'Fair',
   parts: 'For parts',
 };
+// Why a listing is reported: the same keys as REPORT_REASONS in lib/catalog.js.
+var REPORT_REASONS = {
+  prohibited: 'It is not allowed for sale',
+  scam: 'It looks like a scam',
+  offensive: 'It is offensive',
+  'wrong-category': 'It is in the wrong category',
+  sold: 'It has already sold',
+  other: 'Something else',
+};
 
 // --- Router ---
 function Router() {
@@ -303,6 +312,43 @@ function confirmDialog(message, confirmLabel) {
     document.body.appendChild(dialog);
     dialog.showModal();
     dialog.querySelector('[value="cancel"]').focus();
+  });
+}
+
+// The report form, as a modal <dialog> like confirmDialog. Resolves
+// { reason, note }, or null when cancelled.
+function reportDialog(title) {
+  return new Promise(function(resolve) {
+    var dialog = document.createElement('dialog');
+    dialog.className = 'confirm-dialog report-dialog';
+    dialog.setAttribute('aria-labelledby', 'reportHead');
+    dialog.innerHTML = '<form method="dialog">' +
+      '<h2 id="reportHead">Report this listing</h2>' +
+      '<p class="report-title">' + escapeHtml(title) + '</p>' +
+      '<fieldset class="report-reasons"><legend>What is wrong with it?</legend>' +
+        Object.keys(REPORT_REASONS).map(function(key) {
+          return '<label class="report-reason"><input type="radio" name="reason" value="' + key + '" required> ' + REPORT_REASONS[key] + '</label>';
+        }).join('') +
+      '</fieldset>' +
+      '<label class="form-label" for="reportNote">Anything to add? <span class="form-optional">(optional)</span></label>' +
+      '<textarea class="form-input form-textarea" id="reportNote" name="note" rows="2" maxlength="500"></textarea>' +
+      '<p class="report-fine">Once you report it, you will not see this listing again.</p>' +
+      '<div class="confirm-actions">' +
+        '<button type="button" class="btn btn-outline btn-sm" value="cancel">Cancel</button>' +
+        '<button type="submit" class="btn btn-danger" value="report">Report</button>' +
+      '</div>' +
+    '</form>';
+    var form = dialog.querySelector('form');
+    dialog.querySelector('[value="cancel"]').addEventListener('click', function() { dialog.close('cancel'); });
+    dialog.addEventListener('close', function() {
+      var reason = form.reason.value;
+      var note = form.note.value;
+      dialog.remove();
+      resolve(dialog.returnValue === 'report' && reason ? { reason: reason, note: note } : null);
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    dialog.querySelector('input[name="reason"]').focus();
   });
 }
 
@@ -495,6 +541,27 @@ function statusBadge(l) {
   return label ? '<span class="status-badge is-' + l.status + '">' + label + '</span>' : '';
 }
 
+// "was $750" after a price that has dropped.
+function wasPrice(l) {
+  return l.previousPrice ? ' <span class="price-was">was <s>' + escapeHtml(formatPrice(l.previousPrice)) + '</s></span>' : '';
+}
+
+// Five stars, filled to `value` (0 to 5). The label is what a screen reader hears.
+function starsHtml(value, label) {
+  var filled = Math.max(0, Math.min(5, Number(value) || 0)) / 5 * 100;
+  return '<span class="stars" role="img" aria-label="' + escapeHtml(label || value + ' out of 5 stars') + '">' +
+    '<span class="stars-fill" style="width:' + filled + '%"></span></span>';
+}
+
+// "★★★★½ 4.7 · 3 ratings", or "No ratings yet".
+function ratingLine(r) {
+  if (!r || !r.count) return '<span class="rating-none">No ratings yet</span>';
+  return starsHtml(r.average, r.average.toFixed(1) + ' out of 5 stars') +
+    '<span class="rating-text">' + r.average.toFixed(1) + ' &middot; ' + plural(r.count, 'rating') + '</span>';
+}
+
+function sellerHref(username) { return '#/u/' + encodeURIComponent(username); }
+
 function listingCard(l) {
   var imgHtml = (l.images && l.images.length)
     ? '<img class="card-image" src="' + escapeHtml(l.images[0]) + '" alt="" loading="lazy">'
@@ -507,7 +574,7 @@ function listingCard(l) {
       '</div>' +
       '<div class="card-body">' +
         '<div class="card-top">' +
-          '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + '</span>' +
+          '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + '</span>' +
           '<button type="button" class="card-save" aria-pressed="' + isSaved(l) + '" aria-label="Save ' + escapeHtml(l.title) + '">' +
             '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg>' +
           '</button>' +
@@ -1473,17 +1540,20 @@ function listingDetailPage(params, query) {
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) +
                 (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + '</p>' +
               '<p class="detail-place" id="detailPlace"' + (l.neighborhood ? '' : ' hidden') + '>' + PIN_ICON +
                 '<span>' + escapeHtml(l.neighborhood || '') + '</span></p>' +
               contact +
               '<dl class="seller">' +
-                '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
+                '<div><dt>Seller</dt><dd><a class="seller-link" href="' + sellerHref(l.username) + '">' + escapeHtml(sellerName) + '</a>' +
+                  '<span class="seller-rating">' + ratingLine(l.sellerRating) + '</span></dd></div>' +
               '</dl>' +
               (mine ? '' : '<p class="seller-note">Email and phone stay private: you talk in messages.</p>') +
               '<p class="detail-watchers"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> ' + watching + (watching === 1 ? ' person' : ' people') + ' watching</p>' +
               (located ? '<div id="detailMap" class="detail-map"></div>' +
                 (l.approximate ? '<p class="detail-map-note">Approximate location: the item is somewhere in this circle.</p>' : '') : '') +
+              (mine ? '' : '<button type="button" class="report-link" id="reportBtn">' +
+                '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Report this listing</button>') +
             '</aside></div>' +
             '<div class="detail-info">' +
               '<h2 class="detail-subhead">Description</h2>' +
@@ -1494,7 +1564,12 @@ function listingDetailPage(params, query) {
                 '<div><dt>Quantity</dt><dd>' + escapeHtml(String(l.quantity || 1)) + '</dd></div>' +
               '</dl>' +
             '</div>' +
-          '</div>';
+          '</div>' +
+          '<section class="similar" id="similar" aria-labelledby="similarTitle" hidden>' +
+            '<div class="home-row-head"><h2 id="similarTitle">More in ' + escapeHtml(categoryLabel(l.category)) + '</h2>' +
+              '<a href="#/browse?cat=' + encodeURIComponent(l.category || 'other') + '">See all<span class="visually-hidden"> in ' + escapeHtml(categoryLabel(l.category)) + '</span></a></div>' +
+            '<div class="listings-grid" id="similarGrid"></div>' +
+          '</section>';
         $('#detail').removeAttribute('aria-busy');
 
         if (located) {
@@ -1570,6 +1645,32 @@ function listingDetailPage(params, query) {
             place.hidden = false;
           });
         }
+
+        // Report: the listing is gone for this visitor from then on, so leave it.
+        var reportBtn = $('#reportBtn');
+        if (reportBtn) {
+          reportBtn.addEventListener('click', async function() {
+            if (!state.user) { showToast('Log in to report a listing', 'error'); router.navigate(loginPath('/listing/' + l._id)); return; }
+            var report = await reportDialog(l.title);
+            if (!report) return;
+            try {
+              await API.reportListing(l._id, report.reason, report.note);
+              showToast('Thanks. You will not see this listing again.');
+              router.navigate('/browse');
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        }
+
+        // Similar listings: same category, nearest this one first.
+        API.getSimilar(l._id).then(function(similar) {
+          var section = $('#similar');
+          if (!similar.length || !section) return;
+          var grid = $('#similarGrid');
+          grid.innerHTML = similar.map(listingCard).join('');
+          bindSaveButtons(grid);
+          section.hidden = false;
+          knownLocation().then(function(loc) { if (loc && $('#similar')) showWalks(grid, similar, loc); });
+        }).catch(function() {});
 
         var statusBtn = $('#statusBtn');
         if (statusBtn) {
@@ -1768,6 +1869,27 @@ var sellPage = requireAuth(function() {
   );
 });
 
+// The photos on the edit form: a row of tiles the seller can reorder, remove
+// and add to. Each tile is a photo the listing has ({ src }) or a new file
+// ({ file, url }).
+function photoTilesHtml(photos) {
+  return photos.map(function(p, i) {
+    var n = i + 1;
+    return '<li class="photo-tile">' +
+      '<img src="' + escapeHtml(p.src || p.url) + '" alt="Photo ' + n + (i === 0 ? ', the cover' : '') + '">' +
+      (i === 0 ? '<span class="photo-tile-cover">Cover</span>' : '') +
+      '<span class="photo-tile-actions">' +
+        '<button type="button" data-photo-move="-1" data-index="' + i + '" aria-label="Move photo ' + n + ' earlier"' + (i === 0 ? ' disabled' : '') + '>' +
+          '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+        '<button type="button" data-photo-move="1" data-index="' + i + '" aria-label="Move photo ' + n + ' later"' + (i === photos.length - 1 ? ' disabled' : '') + '>' +
+          '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
+        '<button type="button" data-photo-remove data-index="' + i + '" aria-label="Remove photo ' + n + '">' +
+          '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+      '</span>' +
+    '</li>';
+  }).join('');
+}
+
 var editPage = requireAuth(function(params) {
   render(
     '<div class="page">' + navbar() +
@@ -1778,6 +1900,7 @@ var editPage = requireAuth(function(params) {
     async function() {
       try {
         var l = await API.getListing(params.id);
+        var located = hasCoords(l);
         $('#editContent').innerHTML =
           '<h1>Edit Listing</h1><p class="subtitle">Update your listing details</p>' +
           '<form id="editForm">' +
@@ -1785,28 +1908,162 @@ var editPage = requireAuth(function(params) {
               '<input class="form-input" id="editTitle" name="title" type="text" value="' + escapeHtml(l.title) + '" required></div>' +
             '<div class="form-row">' +
               '<div class="form-group"><label class="form-label" for="editPrice">' + PRICE_LABEL + '</label>' +
-                priceInput('editPrice', 'value="' + escapeHtml(String(l.price)) + '"') + '</div>' +
+                priceInput('editPrice', 'value="' + escapeHtml(String(l.price)) + '" aria-describedby="editPriceHint"') +
+                '<p class="form-hint" id="editPriceHint">Lower it and buyers see the old price crossed out.</p></div>' +
               '<div class="form-group"><label class="form-label" for="editQuantity">Quantity</label>' +
                 '<input class="form-input" id="editQuantity" name="quantity" type="number" min="1" value="' + (l.quantity || 1) + '" required></div>' +
             '</div>' +
             '<div class="form-group"><label class="form-label" for="editDescription">Description</label>' +
               '<textarea class="form-textarea" id="editDescription" name="description" required>' + escapeHtml(l.description) + '</textarea></div>' +
             categoryConditionRow('edit', l) +
+            '<div class="form-group">' +
+              '<span class="form-label-text" id="photosLabel">Photos (up to 5)</span>' +
+              '<ul class="photo-tiles" id="photoTiles" aria-labelledby="photosLabel"></ul>' +
+              '<input class="dropzone-input" type="file" id="editImages" accept="image/*" multiple aria-describedby="photoHint">' +
+              '<label for="editImages" class="dropzone-label dropzone-compact" id="editDropzone">' +
+                '<span class="dropzone-title">Add photos</span>' +
+                '<span class="dropzone-hint" id="photoHint" aria-live="polite"></span>' +
+              '</label>' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<span class="form-label-text">Where it is</span>' +
+              '<div id="editMap" class="edit-map" role="application" aria-label="Map: drag the pin or click to move it"></div>' +
+              '<div class="edit-map-actions">' +
+                '<button type="button" class="btn btn-outline btn-sm" id="useMyLocation">' + PIN_ICON + 'Use my location</button>' +
+                '<p class="form-hint" id="pinHint" role="status">' + (located
+                  ? 'Drag the pin, or click the map, to move it. Buyers see a circle around it, never the exact spot.'
+                  : 'This listing has no place yet. Click the map to put it somewhere.') + '</p>' +
+              '</div>' +
+            '</div>' +
             '<div class="form-actions">' +
               '<button class="btn btn-coral" type="submit" style="flex:1">Update Listing</button>' +
               '<a href="#/profile" class="btn btn-outline">Cancel</a>' +
             '</div>' +
           '</form>';
+
+        // --- Photos ---
+        var original = (l.images || []).slice();
+        var photos = original.map(function(src) { return { src: src }; });
+        var tiles = $('#photoTiles');
+        var hint = $('#photoHint');
+        var fileInput = $('#editImages');
+        function drawPhotos(focusAt) {
+          tiles.innerHTML = photoTilesHtml(photos);
+          var left = MAX_PHOTOS - photos.length;
+          hint.textContent = photos.length + ' of ' + MAX_PHOTOS + ' photos. ' +
+            (left ? 'Drag more here or click to choose. The first is the cover.' : 'Remove one to add another.');
+          fileInput.disabled = !left;
+          $('#editDropzone').classList.toggle('is-full', !left);
+          // Keep focus on the photo that moved, or near the one removed.
+          if (focusAt) {
+            var target = tiles.querySelector(focusAt);
+            if (target) target.focus();
+          }
+        }
+        function addFiles(list) {
+          Array.from(list).filter(function(f) { return f.type.indexOf('image/') === 0; })
+            .slice(0, MAX_PHOTOS - photos.length)
+            .forEach(function(file) { photos.push({ file: file, url: URL.createObjectURL(file) }); });
+          fileInput.value = '';
+          drawPhotos();
+        }
+        tiles.addEventListener('click', function(e) {
+          var btn = e.target.closest('button');
+          if (!btn) return;
+          var i = +btn.dataset.index;
+          if (btn.hasAttribute('data-photo-remove')) {
+            var gone = photos.splice(i, 1)[0];
+            if (gone.url) URL.revokeObjectURL(gone.url);
+            drawPhotos(photos.length ? '[data-photo-remove][data-index="' + Math.min(i, photos.length - 1) + '"]' : null);
+            return;
+          }
+          var j = i + Number(btn.dataset.photoMove);
+          if (j < 0 || j >= photos.length) return;
+          var moved = photos.splice(i, 1)[0];
+          photos.splice(j, 0, moved);
+          // Focus stays on the photo: the same button, or the other arrow once at an end.
+          var same = '[data-photo-move="' + btn.dataset.photoMove + '"][data-index="' + j + '"]';
+          drawPhotos(same);
+          if (document.activeElement !== tiles.querySelector(same)) {
+            var other = tiles.querySelector('[data-photo-move][data-index="' + j + '"]:not([disabled])');
+            if (other) other.focus();
+          }
+        });
+        fileInput.addEventListener('change', function() { addFiles(fileInput.files); });
+        var dropzone = $('#editDropzone');
+        ['dragenter', 'dragover'].forEach(function(type) {
+          dropzone.addEventListener(type, function(e) { e.preventDefault(); dropzone.classList.add('is-dragover'); });
+        });
+        dropzone.addEventListener('dragleave', function(e) {
+          if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove('is-dragover');
+        });
+        dropzone.addEventListener('drop', function(e) {
+          e.preventDefault();
+          dropzone.classList.remove('is-dragover');
+          addFiles(e.dataTransfer.files);
+        });
+        drawPhotos();
+
+        // --- The pin ---
+        // The seller sees the exact point. A drag or a click moves it; nothing
+        // is saved until the form is.
+        var spot = located ? { lat: +l.latitude, lng: +l.longitude } : null;
+        var movedTo = null;
+        var map = baseMap('editMap', { scrollWheelZoom: false });
+        var marker = null;
+        function placePin(latlng, note) {
+          movedTo = { lat: Math.round(latlng.lat * 1e6) / 1e6, lng: Math.round(latlng.lng * 1e6) / 1e6 };
+          if (!marker) {
+            marker = priceMarker({ latitude: movedTo.lat, longitude: movedTo.lng, price: $('#editPrice').value || l.price, title: l.title }).addTo(map);
+            marker.dragging.enable();
+            marker.on('dragend', function() { placePin(marker.getLatLng(), 'Moved. Save to keep the new spot.'); });
+          } else {
+            marker.setLatLng([movedTo.lat, movedTo.lng]);
+          }
+          $('#pinHint').textContent = note;
+        }
+        if (spot) {
+          map.setView([spot.lat, spot.lng], 15);
+          placePin(spot, $('#pinHint').textContent);
+          movedTo = null; // where it already is
+        } else {
+          map.setView([NYC.lat, NYC.lng], 12);
+        }
+        map.on('click', function(e) { placePin(e.latlng, 'Moved. Save to keep the new spot.'); });
+        $('#useMyLocation').addEventListener('click', async function() {
+          this.disabled = true;
+          var loc = await getLocation();
+          this.disabled = false;
+          if (loc.fallback) { showToast('Could not get your location. Allow it in your browser\u2019s settings.', 'error'); return; }
+          placePin(loc, 'Moved to where you are. Save to keep it.');
+          map.setView([loc.lat, loc.lng], 16);
+        });
+
         $('#editForm').addEventListener('submit', async function(e) {
           e.preventDefault();
           var btn = this.querySelector('button[type="submit"]');
           btn.textContent = 'Updating...'; btn.disabled = true;
           try {
-            await API.updateListing(params.id, {
+            var changes = {
               title: this.title.value, price: this.price.value, quantity: this.quantity.value,
               description: this.description.value, category: this.category.value,
               condition: this.condition.value,
+            };
+            if (movedTo) { changes.latitude = movedTo.lat; changes.longitude = movedTo.lng; }
+            await API.updateListing(params.id, changes);
+            var order = [];
+            var uploads = [];
+            photos.forEach(function(p) {
+              if (p.src) { order.push(p.src); return; }
+              order.push('new:' + uploads.length);
+              uploads.push(p.file);
             });
+            if (uploads.length || order.join('\n') !== original.join('\n')) {
+              var fd = new FormData();
+              fd.append('order', JSON.stringify(order));
+              (await Promise.all(uploads.map(shrinkPhoto))).forEach(function(f) { fd.append('images', f); });
+              await API.updatePhotos(params.id, fd);
+            }
             showToast('Listing updated!');
             router.navigate('/profile');
           } catch (err) {
@@ -1830,15 +2087,20 @@ var profilePage = requireAuth(function() {
       try {
         var data = await API.getProfile();
         var u = data.user, listings = data.listings, favs = data.favorites;
+        var dropped = favs.filter(function(f) { return f && f.previousPrice; }).length;
         if (state.user) state.user.favoriteListings = u.favoriteListings || [];
         $('#profileContent').innerHTML =
           '<div class="profile-header">' +
             '<div class="profile-greeting"><h1>Hello, ' + escapeHtml(firstName(u.name || u.username)) + '</h1><p>' + escapeHtml(u.email || '') + '</p></div>' +
-            '<button class="btn btn-outline btn-sm" id="logoutBtn">Log out</button>' +
+            '<div class="profile-header-actions">' +
+              '<a href="' + sellerHref(u.username) + '" class="btn btn-outline btn-sm">Your seller page</a>' +
+              '<button class="btn btn-outline btn-sm" id="logoutBtn">Log out</button>' +
+            '</div>' +
           '</div>' +
           '<div class="profile-tabs" role="tablist" aria-label="Your listings and favorites">' +
             '<button type="button" class="profile-tab active" role="tab" id="tabbtn-listings" aria-selected="true" aria-controls="tab-listings" data-tab="listings">My Listings (' + listings.length + ')</button>' +
-            '<button type="button" class="profile-tab" role="tab" id="tabbtn-favorites" aria-selected="false" aria-controls="tab-favorites" tabindex="-1" data-tab="favorites">Favorites (' + favs.length + ')</button>' +
+            '<button type="button" class="profile-tab" role="tab" id="tabbtn-favorites" aria-selected="false" aria-controls="tab-favorites" tabindex="-1" data-tab="favorites">Favorites (' + favs.length + ')' +
+              (dropped ? '<span class="tab-dot" title="A price dropped"><span class="visually-hidden">, a price dropped</span></span>' : '') + '</button>' +
           '</div>' +
           '<div id="tabContent">' +
             '<div id="tab-listings" role="tabpanel" aria-labelledby="tabbtn-listings">' +
@@ -1847,7 +2109,7 @@ var profilePage = requireAuth(function() {
                 : listings.map(function(l) {
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + escapeHtml(l.title) + '</h3>' +
-                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
+                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + wasPrice(l) + statusBadge(l) + '</p>' +
                       '<p>' + escapeHtml(CATEGORIES[l.category] || l.category) + ' &middot; ' + (l.favoriteUsers ? l.favoriteUsers.length : 0) + ' watching</p>' +
                     '</div><div class="profile-listing-actions">' +
                       '<a href="#/listing/' + l._id + '" class="btn btn-outline btn-sm">View</a>' +
@@ -1857,13 +2119,15 @@ var profilePage = requireAuth(function() {
                   }).join('')) +
             '</div>' +
             '<div id="tab-favorites" role="tabpanel" aria-labelledby="tabbtn-favorites" hidden>' +
+              (dropped ? '<p class="drop-note">' + (dropped === 1 ? 'A listing you saved has' : dropped + ' listings you saved have') + ' dropped in price.</p>' : '') +
               (favs.length === 0
                 ? emptyState('No favorites yet. Tap the heart on anything you like.', '<a href="#/browse" class="btn btn-coral">Browse listings</a>')
                 : favs.map(function(f) {
                     var isObj = typeof f === 'object' && f;
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + (isObj ? escapeHtml(f.title) : escapeHtml(String(f))) + '</h3>' +
-                      (isObj && f.price ? '<p class="price">' + escapeHtml(formatPrice(f.price)) + '</p>' : '') +
+                      (isObj && f.price ? '<p class="price">' + escapeHtml(formatPrice(f.price)) + wasPrice(f) +
+                        (f.previousPrice ? '<span class="drop-badge">Price dropped</span>' : '') + '</p>' : '') +
                     '</div><div class="profile-listing-actions">' +
                       (isObj && f._id ? '<a href="#/listing/' + f._id + '" class="btn btn-outline btn-sm">View</a>' : '') +
                       '<button class="btn btn-danger" data-unfav="' + (isObj ? f._id : f) + '">Remove</button>' +
@@ -1969,8 +2233,33 @@ function messagePreview(m, otherName) {
   if (m.kind === 'offer') return who + ' offered ' + formatPrice(m.amount);
   if (m.kind === 'event') return who + (m.event === 'accepted' ? ' accepted ' : ' declined ') + formatPrice(m.amount);
   if (m.kind === 'payment') return who + ' will pay with ' + payMethod(m.method).label;
+  if (m.kind === 'pickup') return who + (m.event === 'confirmed' ? ' confirmed the pickup' : ' proposed a pickup');
+  if (m.kind === 'review') return who + ' rated ' + (m.mine ? firstName(otherName) : 'you') + ' ' + plural(m.rating, 'star');
   return '';
 }
+
+// --- Pickup: a day, a time and a public place ---
+// "2026-12-20" and "10:00" -> "Sat, Dec 20 at 10:00 AM". Both are wall-clock
+// values for where the two meet, so they are read as they are, not converted.
+function pickupWhen(p) {
+  var d = p.date.split('-').map(Number);
+  var t = p.time.split(':').map(Number);
+  var at = new Date(d[0], d[1] - 1, d[2], t[0], t[1]);
+  return at.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' +
+    at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+// A day in New York as YYYY-MM-DD, `days` from today: the server checks the
+// pickup day against the same calendar.
+function nyDay(days) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() + (days || 0) * 86400000));
+}
+
+var PICKUP_PLACES = ['Police precinct lobby', 'Public library entrance', 'Coffee shop', 'Subway station entrance', 'Park entrance'];
+var CALENDAR_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+// The thread whose pickup the buyer is changing (the form shows again).
+var changingPickup = null;
 
 function convThumb(src) {
   return src
@@ -2074,7 +2363,70 @@ function messageHtml(m, t) {
     return '<li class="msg msg-event msg-payment">' + payIcon(m.method, 22) + ' ' +
       (m.mine ? 'You' : escapeHtml(other)) + ' will pay ' + escapeHtml(formatPrice(m.amount)) + ' with ' + escapeHtml(payMethod(m.method).label) + '.</li>';
   }
+  if (m.kind === 'pickup') {
+    return '<li class="msg msg-event msg-pickup">' + CALENDAR_ICON + '<span>' + (m.mine ? 'You' : escapeHtml(other)) +
+      (m.event === 'confirmed' ? ' confirmed pickup: ' : ' proposed pickup: ') +
+      escapeHtml(pickupWhen(m)) + ', ' + escapeHtml(m.place) + '.</span></li>';
+  }
+  if (m.kind === 'review') {
+    return '<li class="msg msg-review' + side + '"><div class="review-card">' +
+      '<p class="offer-who">' + (m.mine ? 'You rated ' + escapeHtml(other) : escapeHtml(other) + ' rated you') + '</p>' +
+      starsHtml(m.rating, m.rating + ' out of 5 stars') +
+      (m.body ? '<p class="review-card-note">' + escapeHtml(m.body) + '</p>' : '') +
+    '</div><time datetime="' + escapeHtml(m.at) + '">' + escapeHtml(clockTime(m.at)) + '</time></li>';
+  }
   return '';
+}
+
+// The pickup on the receipt: a form for the buyer until one is set, then
+// where and when, and the seller's button to confirm a proposed one.
+function pickupHtml(t) {
+  var other = firstName(t.otherName);
+  var p = t.pickup;
+  if (!p || (changingPickup === String(t._id) && t.role === 'buyer')) {
+    if (t.role !== 'buyer') return '<p class="receipt-foot">Waiting for ' + escapeHtml(other) + ' to propose a pickup.</p>';
+    return '<form id="pickupForm" class="receipt-form">' +
+      '<p class="receipt-subtitle">' + (p ? 'CHANGE THE PICKUP' : 'PLAN THE PICKUP') + '</p>' +
+      '<p class="receipt-field"><label for="pickupDate">DAY</label>' +
+        '<input id="pickupDate" name="date" type="date" min="' + nyDay(0) + '" max="' + nyDay(60) + '" value="' + escapeHtml(p ? p.date : nyDay(1)) + '" required></p>' +
+      '<p class="receipt-field"><label for="pickupTime">TIME</label>' +
+        '<input id="pickupTime" name="time" type="time" value="' + escapeHtml(p ? p.time : '18:00') + '" required></p>' +
+      '<p class="receipt-field receipt-field-wide"><label for="pickupPlace">PUBLIC PLACE</label>' +
+        '<input id="pickupPlace" name="place" type="text" list="pickupPlaces" maxlength="100" minlength="3" required ' +
+          'placeholder="Library entrance" value="' + escapeHtml(p ? p.place : '') + '"></p>' +
+      '<datalist id="pickupPlaces">' + PICKUP_PLACES.map(function(x) { return '<option value="' + x + '">'; }).join('') + '</datalist>' +
+      '<button class="receipt-send" type="submit">' + (p ? 'SEND NEW TIME' : 'PROPOSE PICKUP') + '</button>' +
+    '</form>';
+  }
+  var status = p.status === 'confirmed' ? 'CONFIRMED'
+    : p.mine ? 'WAITING FOR ' + escapeHtml(other.toUpperCase()) : 'PROPOSED';
+  return '<p class="receipt-row"><span>PICKUP</span><span>' + escapeHtml(pickupWhen(p).toUpperCase()) + '</span></p>' +
+    '<p class="receipt-row"><span>AT</span><span class="receipt-item">' + escapeHtml(p.place) + '</span></p>' +
+    '<p class="receipt-row"><span>STATUS</span><span' + (p.status === 'confirmed' ? ' class="receipt-ok"' : '') + '>' + status + '</span></p>' +
+    (p.status === 'proposed' && !p.mine ? '<button type="button" class="receipt-send" data-pickup-confirm>CONFIRM PICKUP</button>' : '') +
+    (t.role === 'buyer' ? '<button type="button" class="receipt-link" data-pickup-change>Change day, time or place</button>' : '');
+}
+
+// After the buyer pays: each side rates the other once.
+function rateHtml(t) {
+  var other = firstName(t.otherName);
+  var mine = t.myReview
+    ? '<p class="receipt-row"><span>YOU RATED</span>' + starsHtml(t.myReview.rating, 'You gave ' + t.myReview.rating + ' out of 5 stars') + '</p>'
+    : '<form id="rateForm" class="receipt-form">' +
+        '<fieldset class="rate-stars"><legend>RATE ' + escapeHtml(other.toUpperCase()) + '</legend>' +
+          '<span class="rate-stars-row">' + [5, 4, 3, 2, 1].map(function(n) {
+            return '<input type="radio" name="rating" id="rate' + n + '" value="' + n + '" required>' +
+              '<label for="rate' + n + '"><span class="visually-hidden">' + plural(n, 'star') + '</span></label>';
+          }).join('') + '</span>' +
+        '</fieldset>' +
+        '<label class="visually-hidden" for="rateNote">A short note</label>' +
+        '<textarea id="rateNote" name="note" class="receipt-note" rows="2" maxlength="280" placeholder="A short note (optional)"></textarea>' +
+        '<button class="receipt-send" type="submit">SEND RATING</button>' +
+      '</form>';
+  var theirs = t.theirReview
+    ? '<p class="receipt-row"><span>' + escapeHtml(other.toUpperCase()) + ' RATED YOU</span>' + starsHtml(t.theirReview.rating, other + ' gave you ' + t.theirReview.rating + ' out of 5 stars') + '</p>'
+    : '';
+  return '<hr class="receipt-rule">' + mine + theirs;
 }
 
 // The deal so far, as a receipt: before a price is agreed, a place to propose
@@ -2118,6 +2470,9 @@ function dealHtml(t) {
     '<p class="receipt-row"><span>SET</span><span>' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toUpperCase()) + '</span></p>' +
     '<hr class="receipt-rule">' +
     payment +
+    '<hr class="receipt-rule">' +
+    pickupHtml(t) +
+    (t.paymentMethod ? rateHtml(t) : '') +
     '<p class="receipt-foot">Neither of you can change the price now. Atticus is a demo: no money moves.</p>' +
   tail + '</section>';
 }
@@ -2135,7 +2490,9 @@ function drawThread(t, typing) {
         dealHtml(t) +
       '</aside>' +
       '<section class="thread-main" aria-labelledby="threadHead">' +
-        '<h1 id="threadHead" class="thread-head">' + escapeHtml(t.otherName) + '<span>' + (t.role === 'buyer' ? 'Seller' : 'Buyer') + '</span></h1>' +
+        '<h1 id="threadHead" class="thread-head">' +
+          (t.otherUsername ? '<a href="' + sellerHref(t.otherUsername) + '">' + escapeHtml(t.otherName) + '</a>' : escapeHtml(t.otherName)) +
+          '<span>' + (t.role === 'buyer' ? 'Seller' : 'Buyer') + '</span></h1>' +
         '<ol class="thread-messages" id="threadMessages" aria-live="polite">' +
           t.messages.map(function(m) { return messageHtml(m, t); }).join('') +
           (typing ? '<li class="msg typing">' + escapeHtml(firstName(t.otherName)) + ' is typing<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></li>' : '') +
@@ -2191,6 +2548,32 @@ function drawThread(t, typing) {
   box.querySelectorAll('[data-pay]').forEach(function(b) {
     b.addEventListener('click', function() { act(API.choosePayment(t._id, b.dataset.pay)); });
   });
+
+  var pickupForm = $('#pickupForm');
+  if (pickupForm) {
+    pickupForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      changingPickup = null;
+      act(API.proposePickup(t._id, { date: this.date.value, time: this.time.value, place: this.place.value }));
+    });
+  }
+  var confirmBtn = box.querySelector('[data-pickup-confirm]');
+  if (confirmBtn) confirmBtn.addEventListener('click', function() { act(API.confirmPickup(t._id)); });
+  var changeBtn = box.querySelector('[data-pickup-change]');
+  if (changeBtn) {
+    changeBtn.addEventListener('click', function() {
+      changingPickup = String(t._id);
+      drawThread(t);
+      $('#pickupDate').focus();
+    });
+  }
+  var rateForm = $('#rateForm');
+  if (rateForm) {
+    rateForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      act(API.rate(t._id, Number(this.rating.value), this.note.value));
+    });
+  }
 }
 
 // Show the visitor's own move at once, then the other person's answer after a
@@ -2211,10 +2594,18 @@ function revealReply(before, next) {
   // A price the visitor accepted, or a way to pay they picked, shows at once; one the other person settled waits for the answer.
   var iAgreed = mineNew.some(function(m) { return m.kind === 'event' && m.event === 'accepted'; });
   var iPaid = mineNew.some(function(m) { return m.kind === 'payment'; });
+  var iProposed = mineNew.some(function(m) { return m.kind === 'pickup' && m.event === 'proposed'; });
+  var iConfirmed = mineNew.some(function(m) { return m.kind === 'pickup' && m.event === 'confirmed'; });
+  var iRated = mineNew.some(function(m) { return m.kind === 'review'; });
   drawThread(Object.assign({}, next, {
     agreedPrice: iAgreed ? next.agreedPrice : before.agreedPrice,
     agreedAt: iAgreed ? next.agreedAt : before.agreedAt,
     paymentMethod: iPaid ? next.paymentMethod : before.paymentMethod,
+    // A pickup the visitor proposed waits, on the receipt, for the answer.
+    pickup: iProposed ? Object.assign({}, next.pickup, { status: 'proposed', mine: true })
+      : iConfirmed ? next.pickup : before.pickup,
+    myReview: iRated ? next.myReview : before.myReview,
+    theirReview: before.theirReview,
     messages: shown,
   }), true);
   focusComposer();
@@ -2224,6 +2615,78 @@ function revealReply(before, next) {
 function focusComposer() {
   var body = $('#composerBody');
   if (body) body.focus({ preventScroll: true });
+}
+
+// =====================
+//   SELLER PAGES
+// =====================
+
+function monthYear(at) {
+  return new Date(at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+function reviewHtml(r) {
+  var who = r.authorUsername
+    ? '<a href="' + sellerHref(r.authorUsername) + '">' + escapeHtml(r.authorName) + '</a>'
+    : escapeHtml(r.authorName);
+  return '<li class="review paper"><div class="review-sheet folded">' +
+    '<div class="review-top">' + starsHtml(r.rating, r.rating + ' out of 5 stars') +
+      '<time datetime="' + escapeHtml(r.createdAt) + '">' + escapeHtml(monthYear(r.createdAt)) + '</time></div>' +
+    (r.note ? '<p class="review-note">' + escapeHtml(r.note) + '</p>' : '') +
+    '<p class="review-who">' + who + (r.role === 'seller' ? ' sold them ' : ' bought ') + escapeHtml(r.listingTitle) + '</p>' +
+  '</div></li>';
+}
+
+function sellerPage(params) {
+  var username = decodeURIComponent(params.username);
+  render(
+    '<div class="page">' + navbar() +
+      '<div class="container seller-page" id="sellerContent" aria-busy="true">' + skeletonProfile() + '</div>' +
+    '</div>',
+    async function() {
+      var box = $('#sellerContent');
+      try {
+        var p = await API.getUser(username);
+        setTitle(p.name);
+        box.innerHTML =
+          '<header class="seller-header">' +
+            '<span class="seller-avatar folded" aria-hidden="true">' + escapeHtml(p.name.charAt(0).toUpperCase()) + '</span>' +
+            '<div class="seller-who">' +
+              '<h1>' + escapeHtml(p.name) + '</h1>' +
+              '<p class="seller-rating-line">' + ratingLine(p.rating) + '</p>' +
+              '<p class="seller-facts">' + (p.memberSince ? 'Member since ' + escapeHtml(monthYear(p.memberSince)) + ' &middot; ' : '') +
+                plural(p.itemsSold, 'item') + ' sold</p>' +
+            '</div>' +
+            (p.own ? '<a href="#/profile" class="btn btn-outline btn-sm seller-own">Your account</a>' : '') +
+          '</header>' +
+          (p.own ? '<p class="seller-own-note">This is how other people see you. Your ratings come from the people you buy from and sell to.</p>' : '') +
+          '<section class="seller-section" aria-labelledby="forSaleTitle">' +
+            '<h2 id="forSaleTitle">For sale <span>(' + p.listings.length + ')</span></h2>' +
+            (p.listings.length
+              ? '<div class="listings-grid" id="sellerGrid">' + p.listings.map(listingCard).join('') + '</div>'
+              : emptyState(p.own ? 'You have nothing for sale right now.' : escapeHtml(firstName(p.name)) + ' has nothing for sale right now.',
+                  p.own ? '<a href="#/sell" class="btn btn-coral">Sell something</a>' : '')) +
+          '</section>' +
+          '<section class="seller-section" aria-labelledby="ratingsTitle">' +
+            '<h2 id="ratingsTitle">Ratings <span>(' + p.rating.count + ')</span></h2>' +
+            (p.reviews.length
+              ? '<ul class="reviews">' + p.reviews.map(reviewHtml).join('') + '</ul>'
+              : '<p class="seller-empty">No ratings yet. After a sale, the buyer and the seller rate each other.</p>') +
+          '</section>';
+        box.removeAttribute('aria-busy');
+        var grid = $('#sellerGrid');
+        if (grid) {
+          bindSaveButtons(grid);
+          knownLocation().then(function(loc) { if (loc && $('#sellerGrid')) showWalks(grid, p.listings, loc); });
+        }
+      } catch (err) {
+        setTitle('Not found');
+        box.innerHTML = emptyState('<strong class="empty-title">No one by that name</strong>There is no seller at this address.',
+          '<a href="#/browse" class="btn btn-coral">Browse listings</a>');
+        box.removeAttribute('aria-busy');
+      }
+    }
+  );
 }
 
 function aboutPage() {
@@ -2287,7 +2750,8 @@ router
   .on('/messages', messagesPage, 'Messages')
   .on('/messages/:id', threadPage, 'Conversation')
   .on('/profile', profilePage, 'Account')
-  .on('/about', aboutPage, 'About');
+  .on('/about', aboutPage, 'About')
+  .on('/u/:username', sellerPage, 'Seller');
 
 (async function init() {
   try { state.user = await API.me(); } catch (e) { /* not logged in */ }
