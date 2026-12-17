@@ -145,6 +145,17 @@ a2=apx['whiteR']; pin(a2[0]+6,a2[1]-26,'$180','yellow',None)
 g=mp(176,112); pin(g[0],g[1]-22,'$110','yellow',g[1])
 g=mp(452,100); pin(g[0],g[1]-22,'$650','coral',g[1])
 
+# ---- Atticus, sitting on the front of the map (atticus-cat.svg, drawn by
+# atticus-cat-gen.py; its viewBox is 240x300 with the paws at y=284)
+import os, re
+cat_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'atticus-cat.svg')).read()
+cat_body = re.sub(r'^.*?<svg[^>]*>|</svg>\s*$', '', cat_src, flags=re.S)
+CAT_X, CAT_OFF, CAT_H = 556, 134, 92      # where his paws land on the map, and his height
+cx_, cy_ = mp(CAT_X, CAT_OFF)
+s = CAT_H / 300.0
+raw('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="4" fill="#0F2A33" opacity="0.35" filter="url(#blur3)"/>' % (cx_ + 4, cy_ + 1, 80 * s * 1.1))
+raw('<g transform="translate(%.1f,%.1f) scale(%.4f)">%s</g>' % (cx_ - 120 * s, cy_ - 284 * s, s, cat_body))
+
 # ---- paper plane
 raw('<g transform="translate(66,-2) scale(0.8)">')
 raw('<polygon points="%s" fill="#0F2A33" opacity="0.15" filter="url(#blur6)" transform="translate(-14,104)"/>'%P([(300,44),(398,14),(356,70)]))

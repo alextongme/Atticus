@@ -443,8 +443,11 @@ function showWalks(root, listings, loc) {
   listings.forEach(function(l) {
     if (!hasCoords(l)) return;
     var walk = walkText(metersBetween(loc, { lat: Number(l.latitude), lng: Number(l.longitude) }));
-    var meta = walk && root.querySelector('[data-id="' + l._id + '"] .card-meta');
-    if (meta) meta.textContent = walk + ' \u00b7 ' + categoryLabel(l.category);
+    if (!walk) return;
+    // A listing can sit in more than one row (the home page).
+    root.querySelectorAll('[data-id="' + l._id + '"] .card-meta').forEach(function(meta) {
+      meta.textContent = walk + ' \u00b7 ' + categoryLabel(l.category);
+    });
   });
 }
 
@@ -513,125 +516,157 @@ function categoryOptions(selected) {
 //       PAGES
 // =====================
 
-// The landing page's picture of the product: a CSS map fragment with price pills
-// and three of the real demo listings floating over it. Decoration only.
-function heroVisual() {
-  function pill(price, left, top, active) {
-    return '<span class="price-pill' + (active ? ' is-active' : '') + '" style="left:' + left + ';top:' + top + '">' + price + '</span>';
-  }
-  function card(mod, src, cat, title, price) {
-    return '<div class="hero-card hero-card--' + mod + '">' +
-      '<img src="' + src + '" alt="" width="400" height="300">' +
-      '<div class="hero-card-body">' +
-        '<span class="hero-card-cat">' + cat + '</span>' +
-        '<p class="hero-card-title">' + title + '</p>' +
-      '</div>' +
-      priceTag(price, 'price-tag-hero') +
-    '</div>';
-  }
-  return '<div class="hero-visual" aria-hidden="true">' +
-    '<div class="hero-map">' +
-      '<span class="hero-map-water"></span>' +
-      '<span class="hero-map-avenue"></span>' +
-      pill('$85', '50%', '12%') +
-      pill('$320', '45%', '33%', true) +
-      pill('$28', '86%', '57%') +
-      pill('$450', '22%', '76%') +
-      pill('$35', '88%', '87%') +
-      '<span class="hero-map-you" style="left:31%;top:62%"></span>' +
-    '</div>' +
-    card('chair', '/images/listings/danish-armchairs-1.jpg', 'Home &amp; garden', 'Mid-Century Danish Modern Armchairs (Set of 2)', 320) +
-    card('plush', '/images/listings/korilakkuma-plush-1.jpg', 'Other', 'Korilakkuma Plush Collectible', 28) +
-    card('laptop', '/images/listings/macbook-1.jpg', 'Electronics', 'MacBook Pro 15&quot; — Like New, Box Included', 450) +
-  '</div>';
+// --- Home ---
+// The marketplace itself, for everyone: the origami map, the newest listings,
+// one listing open to offers, and the cheap ones.
+
+// The location, only if the person already allowed it: the home page never
+// asks (the map pages do).
+function knownLocation() {
+  if (!navigator.permissions || !navigator.geolocation) return Promise.resolve(null);
+  return navigator.permissions.query({ name: 'geolocation' }).then(function(p) {
+    if (p.state !== 'granted') return null;
+    return getLocation().then(function(loc) { return loc.fallback ? null : loc; });
+  }).catch(function() { return null; });
 }
 
-// iOS in Low Power Mode, and some data-saver modes, refuse to autoplay even a
-// muted video. Ask to play anyway; if refused, try again on the visitor's
-// first tap or key press, which counts as permission.
-function startHeroVideo() {
-  var video = $('.hero-video');
-  if (!video) return;
-  video.muted = true;
-  var attempt = video.play();
-  if (!attempt || !attempt.catch) return;
-  attempt.catch(function() {
-    var events = ['touchend', 'pointerup', 'keydown'];
-    function retry() {
-      events.forEach(function(e) { window.removeEventListener(e, retry, true); });
-      if (video.isConnected) video.play().catch(function() {});
-    }
-    events.forEach(function(e) { window.addEventListener(e, retry, { capture: true, passive: true }); });
+function receiptMoney(n) {
+  return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// "Brown Leather Chesterfield Sofa, 4-Seater" -> "Brown Leather Chesterfield Sofa"
+function shortTitle(title) {
+  return String(title).split(/\s*[,(—–]\s*/)[0];
+}
+
+// The banner's listing: the Chesterfield sofa when it is there (the hero
+// picture's $650), else the most watched listing with a photo. Never the
+// person's own.
+function offerListing(listings) {
+  var others = listings.filter(function(l) {
+    return l.images && l.images.length && !(state.user && l.sellerId === state.user._id);
   });
+  return others.find(function(l) { return /chesterfield/i.test(l.title); }) ||
+    others.slice().sort(function(a, b) {
+      return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
+    })[0];
 }
 
-function landingPage() {
-  if (state.user) { router.navigate('/browse'); return; }
+function offerBanner(l) {
+  var suggested = Math.max(1, Math.round(Number(l.price) * 0.885 / 5) * 5);
+  return '<div class="offer-banner-wrap"><div class="offer-banner folded">' +
+    '<img class="offer-banner-photo" src="' + escapeHtml(l.images[0]) + '" alt="" width="300" height="224" loading="lazy">' +
+    '<div class="offer-banner-text">' +
+      '<p class="offer-banner-kicker">Open to offers</p>' +
+      '<h2 id="offerTitle">Make an offer</h2>' +
+      '<a class="offer-banner-title" href="#/listing/' + l._id + '">' + escapeHtml(l.title) + '</a>' +
+      '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(categoryLabel(l.category)) + '</p>' +
+      '<p class="offer-banner-note">The seller is open to less than the asking price. Name your number and they can say yes, pass, or meet you in the middle.</p>' +
+    '</div>' +
+    '<form class="receipt" id="offerForm" data-id="' + l._id + '" novalidate>' +
+      '<div class="receipt-body">' +
+        '<p class="receipt-title">YOUR OFFER</p>' +
+        '<hr class="receipt-rule">' +
+        '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(l.title)) + '</span></p>' +
+        '<p class="receipt-row"><span>ASKING</span><span>' + receiptMoney(l.price) + '</span></p>' +
+        '<p class="receipt-row receipt-pay"><label for="offerAmount">YOU PAY</label>' +
+          '<span class="receipt-input">$<input id="offerAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="' + suggested + '.00"></span></p>' +
+        '<hr class="receipt-rule">' +
+        '<button type="submit" class="receipt-send">SEND OFFER</button>' +
+        '<p class="receipt-foot" data-pickup-for="' + l._id + '">PICK UP IN PERSON</p>' +
+      '</div>' +
+      '<div class="receipt-tear" aria-hidden="true"></div>' +
+    '</form>' +
+  '</div></div>';
+}
+
+function homeRow(id, title, seeAll) {
+  return '<section class="home-row" aria-labelledby="' + id + 'Title">' +
+    '<div class="home-row-head"><h2 id="' + id + 'Title">' + title + '</h2>' +
+      '<a href="' + seeAll + '">See all<span class="visually-hidden"> ' + title.toLowerCase() + '</span></a></div>' +
+    '<div class="listings-grid" id="' + id + '" aria-busy="true">' + skeletonCards(5) + '</div>' +
+  '</section>';
+}
+
+function homePage() {
   render(
-    '<div class="page page-full">' +
-      '<div class="hero">' +
-        // NYC street footage, faint behind the hero. Left out under reduced motion,
-        // so those visitors never download it.
-        (prefersReducedMotion() ? '' :
-          '<video class="hero-video" playsinline autoplay muted loop aria-hidden="true">' +
-            '<source src="/videos/nyc.mp4" type="video/mp4">' +
-          '</video>') +
-        '<div class="hero-inner">' +
-        '<div class="hero-content">' +
-          '<div class="hero-badge"><span class="hero-badge-dot"></span> Local marketplace</div>' +
-          '<h1 class="hero-title">Buy &amp; sell<br>around you</h1>' +
-          '<p class="hero-subtitle">The easiest way to find great deals in your neighborhood. Browse listings on a live map, connect with sellers, and score amazing bargains.</p>' +
-          '<div class="hero-ctas">' +
-            '<a href="#/signup" class="btn btn-coral btn-lg">Get Started</a>' +
-            '<a href="#/login" class="btn btn-outline btn-lg">Log In</a>' +
+    '<div class="page">' + navbar('home') +
+      '<div class="home">' +
+        '<section class="home-hero">' +
+          '<div class="home-hero-text">' +
+            '<h1>Unfold your<br>neighborhood.</h1>' +
+            '<p class="home-hero-sub">Buy and sell with people a short walk away.</p>' +
+            '<a class="home-hero-link" href="#/browse">Open the map' +
+              '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>' +
+            (state.user ? '' : '<button type="button" class="demo-btn" id="heroDemo">or look around with a sample account</button>') +
           '</div>' +
-          '<button class="btn demo-btn" id="heroDemo">or try a demo account</button>' +
-        '</div>' +
-        heroVisual() +
-      '</div></div>' +
-      '<section class="how-section">' +
-        '<div class="container">' +
-          '<h2>How BarGain Works</h2>' +
-          '<p class="how-section-sub">Three simple steps to start buying and selling locally</p>' +
-          '<div class="how-steps">' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>' +
-              '</div>' +
-              '<h3>Browse</h3>' +
-              '<p>Explore items listed by sellers near you, all plotted on a live interactive map.</p>' +
-            '</div>' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
-              '</div>' +
-              '<h3>Connect</h3>' +
-              '<p>View details and contact sellers directly. Save your favorites to come back later.</p>' +
-            '</div>' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' +
-              '</div>' +
-              '<h3>BarGain</h3>' +
-              '<p>Negotiate and close deals with people in your area. No fees, no middleman.</p>' +
-            '</div>' +
-          '</div>' +
-          '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-outline btn-lg">Browse listings</a></p>' +
-        '</div>' +
-      '</section>' +
+          // TODO(graphics): a more realistic hero from an image model; see "Graphics to do" in docs/plan/README.md.
+          '<img class="home-hero-art" src="/images/hero-map.webp" width="1440" height="560" fetchpriority="high" ' +
+            'alt="A folded paper map of the neighborhood with origami houses, a paper plane, price tags of $70, $110, $650 and $180, and Atticus, a black paper cat, sitting on it">' +
+        '</section>' +
+        homeRow('justListed', 'Just listed near you', '#/browse') +
+        '<div id="offerSlot"></div>' +
+        homeRow('underFifty', 'Under $50', '#/browse') +
+      '</div>' +
     '</div>',
-    function() {
-      startHeroVideo();
-      var btn = $('#heroDemo');
-      if (btn) {
-        btn.addEventListener('click', async function() {
-          this.textContent = 'Logging in...'; this.disabled = true;
+    async function() {
+      var demo = $('#heroDemo');
+      if (demo) {
+        demo.addEventListener('click', async function() {
+          this.textContent = 'Signing in...'; this.disabled = true;
           try {
             state.user = await API.demo();
             showToast('Welcome, ' + firstName(state.user.name || state.user.username) + '!');
-            router.navigate('/browse');
-          } catch (err) { showToast(err.message, 'error'); this.textContent = 'or try a demo account'; this.disabled = false; }
+            homePage();
+          } catch (err) { showToast(err.message, 'error'); this.textContent = 'or look around with a sample account'; this.disabled = false; }
         });
+      }
+
+      var listings;
+      try { listings = await API.getListings(); }
+      catch (err) {
+        $('#justListed').innerHTML = '<div class="empty"><p>Could not load listings.</p></div>';
+        $('#justListed').removeAttribute('aria-busy');
+        $('#underFifty').closest('.home-row').remove();
+        return;
+      }
+
+      var newest = listings.slice().sort(function(a, b) {
+        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      }).slice(0, 10);
+      var cheap = listings.filter(function(l) { return Number(l.price) < 50; })
+        .sort(function(a, b) { return Number(a.price) - Number(b.price); }).slice(0, 10);
+
+      function fill(id, items, emptyText) {
+        var grid = $('#' + id);
+        grid.removeAttribute('aria-busy');
+        if (!items.length) { grid.innerHTML = '<div class="empty"><p>' + emptyText + '</p></div>'; return; }
+        grid.innerHTML = items.map(listingCard).join('');
+        bindSaveButtons(grid);
+      }
+      fill('justListed', newest, 'No listings yet. Be the first to sell something!');
+      if (cheap.length) fill('underFifty', cheap);
+      else $('#underFifty').closest('.home-row').remove();
+
+      var featured = offerListing(listings);
+      if (featured) {
+        $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
+        $('#offerForm').addEventListener('submit', function(e) {
+          e.preventDefault();
+          var amount = this.amount.value.replace(/[$,\s]/g, '');
+          router.navigate('/listing/' + this.dataset.id + (amount ? '?offer=' + encodeURIComponent(amount) : ''));
+        });
+      }
+
+      var loc = await knownLocation();
+      if (!loc || !$('.home')) return;
+      showWalks($('.home'), listings, loc);
+      if (featured && hasCoords(featured)) {
+        var walk = walkText(metersBetween(loc, { lat: Number(featured.latitude), lng: Number(featured.longitude) }));
+        if (walk) {
+          $('[data-walk-for]').textContent = walk + ' \u00b7 ' + categoryLabel(featured.category);
+          $('[data-pickup-for]').textContent = 'PICK UP: ' + walk.toUpperCase();
+        }
       }
     }
   );
@@ -1787,7 +1822,7 @@ function notFoundPage() {
 // =====================
 var router = new Router();
 router
-  .on('/', landingPage)
+  .on('/', homePage)
   .on('/login', loginPage, 'Log in')
   .on('/signup', signupPage, 'Sign up')
   .on('/browse', browsePage, 'Browse')

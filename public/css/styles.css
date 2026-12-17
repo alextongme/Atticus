@@ -442,230 +442,146 @@ h3 { font-size: 1.05rem; }
 .page-full { padding-top: 0; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
 
-/* --- Hero / Landing --- */
-.hero {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  background: var(--paper);
-  padding: 4.5rem 0 4rem;
-}
-.hero-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.18;
-  pointer-events: none;
-}
-/* A browser that won't autoplay draws its own play button on the video.
-   This one is only a background, so hide it. */
-.hero-video::-webkit-media-controls,
-.hero-video::-webkit-media-controls-start-playback-button,
-.hero-video::-webkit-media-controls-overlay-play-button {
-  display: none !important;
-  -webkit-appearance: none;
-}
-.hero-inner {
-  position: relative;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-  display: grid;
-  gap: 3rem;
-  justify-items: center;
-  text-align: center;
-}
-.hero-content { max-width: 640px; }
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--white);
-  border: 1px solid var(--border);
-  padding: 0.4rem 1rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--muted);
-  margin-bottom: 1.5rem;
-  animation: fadeSlideDown 0.6s ease-out both;
-}
-.hero-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--coral-dark); }
-
-.hero-title {
-  font-family: var(--font);
-  font-weight: 800;
-  font-size: clamp(2.2rem, 4.4vw, 3.6rem);
-  text-wrap: balance;
-  color: var(--ink);
-  letter-spacing: -0.025em;
-  line-height: 1;
-  animation: fadeSlideUp 0.7s ease-out 0.1s both;
-}
-
-.hero-subtitle {
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-  color: var(--muted);
-  line-height: 1.6;
-  max-width: 46ch;
-  margin: 1.25rem auto 0;
-  animation: fadeSlideUp 0.7s ease-out 0.25s both;
-}
-
-.hero-ctas {
+/* --- Home: the hero, rows of cards, the offer banner --- */
+.home { max-width: 1280px; margin: 0 auto; padding: 0 2.5rem; }
+.home-hero {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: center;
-  margin-top: 2rem;
-  animation: fadeSlideUp 0.7s ease-out 0.4s both;
+  align-items: center;
+  gap: 1.75rem 3.5rem;
+  padding: 1.25rem 0 1.75rem;
 }
-
+.home-hero-text {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.home-hero h1 { font-size: clamp(2.2rem, 4vw, 2.75rem); line-height: 1.05; letter-spacing: -0.03em; }
+.home-hero-sub { font-size: 1.0625rem; line-height: 1.5; color: var(--muted); max-width: 24em; }
+.home-hero-link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 700; }
 .demo-btn {
+  min-height: 44px;
+  padding: 0;
   background: transparent;
-  border: none;
-  margin-top: 0.75rem;
-  padding: 0.5rem 0;
+  border: 0;
   color: var(--muted);
-  font-size: 0.88rem;
+  font: inherit;
+  font-size: 0.9rem;
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: var(--border);
-  animation: fadeSlideUp 0.7s ease-out 0.55s both;
+  cursor: pointer;
 }
-
-/* The product, drawn in CSS: a quiet map fragment with price pills and real
-   demo listings floating over it. Sized in container units so it scales as one piece. */
-.hero-visual {
-  position: relative;
+.home-hero-art {
+  flex: 2 1 480px;
+  min-width: 0;
   width: 100%;
-  max-width: 620px;
-  aspect-ratio: 10 / 9;
-  container-type: inline-size;
-  animation: fadeIn 0.8s ease-out 0.3s both;
-}
-.hero-map {
-  position: absolute;
-  inset: 6% 0 6% 8%;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  /* OpenStreetMap's own colours (land, park, water, main road), so the drawing
-     matches the live map on the browse page. */
-  background:
-    repeating-linear-gradient(0deg, transparent 0 8.8cqw, #FFFFFF 8.8cqw 9.6cqw),
-    repeating-linear-gradient(90deg, transparent 0 13.4cqw, #FFFFFF 13.4cqw 14.6cqw),
-    linear-gradient(#C8FACC, #C8FACC) 78% 44% / 30cqw 22cqw no-repeat,
-    #F2EFE9;
-}
-.hero-map-water {
-  position: absolute;
-  top: -10%;
-  bottom: -10%;
-  left: -8%;
-  width: 17%;
-  background: #AAD3DF;
-  transform: rotate(7deg);
-}
-.hero-map-avenue {
-  position: absolute;
-  left: -20%;
-  top: 58%;
-  width: 140%;
-  height: 2.6cqw;
-  background: #FCD6A4;
-  transform: rotate(-24deg);
-}
-.hero-map .price-pill { font-size: clamp(0.62rem, 2.2cqw, 0.82rem); }
-.hero-map .price-pill.is-active { color: var(--ink); background: var(--coral); border-color: var(--coral-dark); }
-.hero-map-you {
-  position: absolute;
-  width: 3.2cqw;
-  height: 3.2cqw;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: var(--ink);
-  border: 0.7cqw solid var(--white);
-  box-shadow: 0 0 0 1px rgba(26, 39, 72, 0.3), 0 0 0 5cqw rgba(26, 39, 72, 0.10);
-}
-
-.hero-card {
-  position: absolute;
-  width: 34cqw;
-  padding: 1.6cqw;
-  background: var(--white);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-float);
-}
-.hero-card img {
-  width: 100%;
+  max-width: 720px;
   height: auto;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1440 / 560;
+}
+
+.home-row { padding-bottom: 3.5rem; }
+.home-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  margin-bottom: 1.25rem;
+}
+.home-row-head h2 { font-size: 1.625rem; letter-spacing: -0.02em; }
+.home-row-head a { display: flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 0.9375rem; white-space: nowrap; }
+
+/* A mint sheet with a big folded corner; its fold is mint too. */
+.home-offer { padding-bottom: 3.5rem; }
+.offer-banner-wrap { filter: drop-shadow(0 10px 10px rgba(26, 39, 72, 0.16)); }
+.offer-banner {
+  --fold: 44px;
+  --fold-shade: #6FB3A8;
+  --fold-mid: #8FCBC1;
+  --fold-lit: #B4E0D9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.75rem 2.25rem;
+  padding: 2rem;
+  background: linear-gradient(90deg, #CBEDE8 0%, #BFE6E0 48%, #B2DED7 62%, #9CD1C7 62%, #A9DAD2 100%);
+}
+.offer-banner-photo {
+  flex: 0 1 300px;
+  min-width: 220px;
+  width: 300px;
+  height: 224px;
   object-fit: cover;
+  border: 8px solid var(--white);
   background: var(--paper-dark);
 }
-.hero-card-body { padding: 1.6cqw 0.6cqw 0.4cqw; }
-.hero-card-cat {
-  display: block;
-  font-size: clamp(0.6rem, 1.9cqw, 0.75rem);
-  font-weight: 500;
-  color: var(--muted);
-}
-.hero-card-title {
-  font-family: var(--font);
-  font-weight: 600;
-  font-size: clamp(0.68rem, 2.3cqw, 0.92rem);
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-  margin: 0.6cqw 0 0.8cqw;
+.offer-banner-text { flex: 1 1 300px; min-width: 0; }
+.offer-banner-kicker { font-weight: 700; font-size: 0.875rem; }
+.offer-banner h2 { margin: 0.375rem 0 0.75rem; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+.offer-banner-title { display: block; font-weight: 700; font-size: 1.125rem; line-height: 1.3; }
+.offer-banner-meta { margin-top: 0.25rem; font-size: 0.875rem; line-height: 1.4; }
+.offer-banner-note { margin-top: 0.875rem; max-width: 30em; }
+
+/* --- Receipt: Space Mono on a white slip, dashed rules, a torn bottom edge --- */
+.receipt {
+  flex: 0 1 320px;
+  min-width: 260px;
+  transform: rotate(-1.5deg);
+  filter: drop-shadow(6px 8px 0 rgba(26, 39, 72, 0.22));
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
-.hero-card--chair { left: 0; top: 13%; }
-.hero-card--laptop { left: 41%; bottom: 0; }
-.hero-card--plush { right: 3%; top: 0; }
-
-@container (max-width: 460px) {
-  .hero-card { width: 42cqw; }
-  .hero-card--plush { display: none; }
-  .hero-card--laptop { left: auto; right: 4%; }
-}
-
-@media (min-width: 1024px) {
-  .hero { min-height: 100vh; min-height: 100dvh; padding: 3rem 0; }
-  .hero-inner {
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    align-items: center;
-    justify-items: stretch;
-    gap: 4rem;
-    text-align: left;
-  }
-  .hero-subtitle { margin-left: 0; }
-  .hero-ctas { justify-content: flex-start; }
-  .hero-visual { justify-self: end; }
-}
-
-/* How It Works */
-.how-section {
-  padding: 5rem 0;
+.receipt-body { background: var(--white); padding: 1.375rem 1.5rem 1.125rem; }
+.receipt-title { text-align: center; font-weight: 700; font-size: 1.0625rem; letter-spacing: 0.18em; }
+.receipt-rule { margin: 0.75rem 0; border: 0; border-top: 2px dashed var(--ink); }
+.receipt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.receipt-row > :last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.receipt-item { text-transform: uppercase; }
+.receipt-pay { align-items: center; margin-top: 0.5rem; font-weight: 700; }
+.receipt-input { display: flex; align-items: center; gap: 6px; }
+.receipt-input input {
+  width: 120px;
+  height: 44px;
+  border: 2px solid var(--ink);
   background: var(--white);
-  border-top: 1px solid var(--border-light);
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
 }
-.how-section h2 { text-align: center; margin-bottom: 0.5rem; }
-.how-section-sub {
-  text-align: center;
-  color: var(--muted);
-  font-size: 1.05rem;
-  margin-bottom: 3rem;
+.receipt-input input::placeholder { color: var(--muted); opacity: 1; }
+.receipt-send {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  background: var(--coral);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.receipt-send:disabled { opacity: 0.6; cursor: default; }
+.receipt-foot { margin-top: 0.75rem; text-align: center; font-size: 0.8125rem; letter-spacing: 0.06em; }
+.receipt-tear {
+  height: 12px;
+  background-image:
+    linear-gradient(135deg, var(--white) 50%, transparent 50%),
+    linear-gradient(225deg, var(--white) 50%, transparent 50%);
+  background-size: 12px 12px;
 }
 
+/* How the app works: the About page's three steps */
 .how-steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1531,14 +1447,6 @@ h3 { font-size: 1.05rem; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes fadeSlideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse {
   from { opacity: 1; }
@@ -1571,6 +1479,11 @@ h3 { font-size: 1.05rem; }
     mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
   }
   .site-footer-inner { padding: 2rem 1rem; }
+  .home { padding: 0 1rem; }
+  .home-row, .home-offer { padding-bottom: 2.5rem; }
+  .offer-banner { --fold: 32px; padding: 1.25rem; }
+  .offer-banner-photo { flex-basis: 100%; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+  .receipt { flex-basis: 100%; min-width: 0; }
 
   .how-steps { grid-template-columns: 1fr; gap: 1rem; }
   .profile-header { flex-direction: column; gap: 1rem; text-align: center; }
@@ -1580,14 +1493,12 @@ h3 { font-size: 1.05rem; }
 
 @media (max-width: 480px) {
   .container { padding: 0 1rem; }
-  .hero { padding-top: 3.5rem; }
-  .hero-inner { padding: 0 1.25rem; gap: 2.5rem; }
   .auth-card { padding: 2rem 1.5rem; }
   .form-card { padding: 2rem 1.5rem; }
   .buy-box { padding: 1.25rem; }
   .profile-tab { padding: 0.5rem 1rem; font-size: 0.78rem; }
   .results-list { padding: 1.25rem 1rem 4rem; }
-  .listings-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem 0.75rem; }
+  .listings-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.875rem 0.75rem; }
   .form-actions { flex-direction: column; }
 }
 

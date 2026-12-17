@@ -42,6 +42,16 @@ name of the look. The mockup files still say "Crease" in the logo: read that as 
 | New colours for the black cat? (Alex wondered, 2026-12-17; not answered yet) | Keep the Crease palette | The cat is built from it: navy-black body, coral ears, eyes the yellow of the map pins. Only the navy footer hid him, and the lit edge fixed that. |
 | The header's area button | Says "New York" and opens the map | Every sample listing is in New York. Step 2.5 turns it into the radius choice. |
 
+## Graphics to do (Alex's, later)
+
+Alex, 2026-12-17: "build everything. i will dela with graphics later on, just leave it as todos", then
+"built it as best as ur graphic capabilities allow u to". Everything below shipped as code-drawn art;
+each item is a place a better picture could go in. Code marks them `TODO(graphics)`.
+
+- [ ] **Home hero, realistic.** An image model with Odysseus's free Origami style prompt (`styles.json`,
+  slug `origami`); the render costs money. Keep the four prices ($70, $110, $650, $180) and Atticus on the
+  map. Replace `public/images/hero-map.webp` (1440 × 560, transparent).
+
 ## Part 1: the Crease look and the name Atticus (no behaviour changes)
 
 All in `public/css/styles.css`, `public/js/app.js` and `public/index.html`. No API changes.
@@ -92,6 +102,13 @@ cat) sits on the origami map.
 - **Reminder for Alex (he asked on 2026-12-17 to be reminded):** a more realistic hero is possible with an
   image model. Odysseus supplies the Origami style prompt for free (`styles.json`, slug `origami`); the
   render itself needs a paid image model. Raise this when this step starts, and spend nothing without his yes.
+  *Raised 2026-12-17; Alex: "i will deal with graphics later on, just leave it as todos". On the list below.*
+*Done 2026-12-17.* The hero is `public/images/hero-map.webp` (109 kB), rendered from
+`crease-hero-gen.py` by headless Chrome, with Atticus now drawn into the picture (`CAT_X` in the script).
+The newest ten listings, then the banner, then up to ten under $50; the location fills in walk times only
+if the person already allowed it, so the home page never asks. The banner shows the Chesterfield sofa
+(else the most watched listing), never the person's own. The street video is deleted. Signed-out
+visitors keep a quiet "or look around with a sample account" link under the hero text.
 
 **1.5 Browse, search and the map.** Same split layout. Map price pills become white folded tags with a
 coral or yellow diamond pin, as in the hero. Category chips match the category bar.
