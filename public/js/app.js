@@ -85,12 +85,18 @@ function pressable(marker) {
   });
 }
 
-// A zero-size icon at the point; the pill inside is centred on it with CSS.
+// A map marker as in the hero picture: a paper diamond pin standing on the
+// point, and a white folded tag beside it with the price. The icon is zero-size
+// at the point; CSS puts the pin's tip there.
+function mapTag(inner) {
+  return '<span class="map-tag"><span class="map-pin"></span><span class="map-tag-face folded">' + inner + '</span></span>';
+}
+
 function priceMarker(l) {
   return pressable(L.marker([+l.latitude, +l.longitude], {
     icon: L.divIcon({
       className: 'price-marker',
-      html: '<span class="price-pill">' + escapeHtml(formatPrice(l.price)) + '</span>',
+      html: mapTag(escapeHtml(formatPrice(l.price))),
       iconSize: [0, 0],
     }),
     title: l.title,
@@ -98,10 +104,11 @@ function priceMarker(l) {
   }));
 }
 
-// Two pills whose centres are closer than this (screen pixels) would overlap,
-// so they merge. From GROUP_MAX_ZOOM in, nothing merges: a merged pill's click
-// zooms in at most that far, and pills at the very same spot never come apart.
-var PILL_W = 70;
+// Two tags whose points are closer than this (screen pixels) would overlap,
+// so they merge. A tag reaches about 70px right of its point and 28px up.
+// From GROUP_MAX_ZOOM in, nothing merges: a merged tag's click zooms in at
+// most that far, and tags at the very same spot never come apart.
+var PILL_W = 72;
 var PILL_H = 30;
 var GROUP_MAX_ZOOM = 16;
 
@@ -119,8 +126,8 @@ function groupMarker(group, latlng) {
   return pressable(L.marker(latlng, {
     icon: L.divIcon({
       className: 'price-marker',
-      html: '<span class="price-pill">' + escapeHtml(formatPrice(cheapest.price)) +
-        ' <span class="price-pill-more">+' + (group.length - 1) + '</span></span>',
+      html: mapTag(escapeHtml(formatPrice(cheapest.price)) +
+        ' <span class="map-tag-more">+' + (group.length - 1) + '</span>'),
       iconSize: [0, 0],
     }),
     title: group.length + ' listings here, from ' + formatPrice(cheapest.price) + '. Zoom in',
@@ -961,10 +968,35 @@ function resultsPage(opts) {
         card.addEventListener('focusout', function(e) { if (!card.contains(e.relatedTarget)) setHover(id, false); });
       });
 
-      // Category chips, from the categories these listings actually have.
+      function setCat(next) {
+        cat = next;
+        showCat();
+        fitToMarkers(map, shownMarkers());
+        regroup();
+      }
+
+      // Browse: the category bar is the filter. A click filters in place and
+      // keeps the map; the address follows, so a reload or a shared link keeps
+      // the category. No hashchange fires. A click meant for a new tab goes through.
+      if (opts.navCat !== undefined) {
+        $('.cat-bar').addEventListener('click', function(e) {
+          var a = e.target.closest('a[data-cat]');
+          if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          setCat(a.dataset.cat);
+          history.replaceState(null, '', '#/browse' + (cat ? '?cat=' + encodeURIComponent(cat) : ''));
+          $$('.cat-bar a').forEach(function(link) {
+            if (link.dataset.cat === cat) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+          });
+        });
+        return;
+      }
+
+      // Search: chips, from the categories these results actually have. The
+      // category bar's links go to browse.
       var present = {};
       listings.forEach(function(l) { present[l.category] = true; });
-      if (cat) present[cat] = true;
       var cats = Object.keys(CATEGORIES).filter(function(k) { return present[k]; })
         .concat(Object.keys(present).filter(function(k) { return !CATEGORIES[k]; }));
       if (cats.length < 2) return;
@@ -978,19 +1010,8 @@ function resultsPage(opts) {
       chips.addEventListener('click', function(e) {
         var chip = e.target.closest('.chip');
         if (!chip) return;
-        cat = chip.dataset.cat;
         chips.querySelectorAll('.chip').forEach(function(c) { c.setAttribute('aria-pressed', String(c === chip)); });
-        showCat();
-        fitToMarkers(map, shownMarkers());
-        regroup();
-        // On browse, the address and the category bar follow the chip, so a
-        // reload or a shared link keeps the category. No hashchange fires.
-        if (opts.navCat === undefined) return;
-        history.replaceState(null, '', '#/browse' + (cat ? '?cat=' + encodeURIComponent(cat) : ''));
-        $$('.cat-bar a').forEach(function(a) {
-          if (a.dataset.cat === cat) a.setAttribute('aria-current', 'page');
-          else a.removeAttribute('aria-current');
-        });
+        setCat(chip.dataset.cat);
       });
     }
   );

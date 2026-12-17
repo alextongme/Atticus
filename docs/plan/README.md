@@ -112,6 +112,9 @@ visitors keep a quiet "or look around with a sample account" link under the hero
 
 **1.5 Browse, search and the map.** Same split layout. Map price pills become white folded tags with a
 coral or yellow diamond pin, as in the hero. Category chips match the category bar.
+*Done 2026-12-17.* Pins are yellow; the one under the pointer, picked, or tied to a hovered card turns
+coral, tag and all (`mapTag` in `app.js`). On browse the chip row is gone: the category bar is the filter
+and filters in place, keeping the map, with the address following. Search keeps chips, drawn like the bar.
 
 **1.6 The other pages.** Listing page, sell and edit forms, login and signup, account, messages, About,
 not-found, toast, dialogs, skeletons. The offer panel in a conversation becomes the receipt from the
