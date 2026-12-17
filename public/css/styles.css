@@ -1,38 +1,41 @@
 /* ============================
-   Atticus — Crease (folded paper)
+   Atticus — Crease (folded paper), Sakura colours
    ============================ */
 
 /* --- Variables --- */
-/* Crease: folded paper. Navy ink on cool grey paper, one coral for action, mint
-   for quiet panels. Corners are square; a folded corner is the one ornament.
+/* Crease: folded paper. Sakura colours (2026-12-17): plum-black ink on warm rice
+   paper, one cherry pink for action, pale leaf green for quiet panels. Corners are
+   square; a folded corner is the one ornament. The names --coral and --mint are
+   kept from the first palette so nothing else had to change: --coral is the
+   pink, --mint the green.
    Contrast, checked 2026-12-17: every text pair below is at least 4.5:1. */
 :root {
-  --ink: #1A2748;          /* navy: text, headings, dark surfaces */
-  --muted: #55627F;        /* grey-blue: secondary text (6.1:1 on white, 4.8:1 on paper-dark) */
-  --paper: #E9EEF2;        /* the page */
-  --paper-dark: #DDE4EA;   /* photo wells, skeletons, their bubbles, tab tracks */
+  --ink: #2B1F2E;          /* plum-black: text, headings, dark surfaces */
+  --muted: #6E5F70;        /* plum-grey: secondary text (5.9:1 on white, 4.6:1 on paper-dark) */
+  --paper: #F5EFEA;        /* the page */
+  --paper-dark: #EBE1DA;   /* photo wells, skeletons, their bubbles, tab tracks */
   --white: #FFFFFF;        /* sheets of paper: cards, boxes, the header */
-  /* Coral fills always carry navy text (5.3:1); white on coral is 2.8:1. */
-  --coral: #FF6B5C;
-  --coral-hover: #FF5A4A;  /* navy on it 4.8:1 */
-  --coral-dark: #D4483A;   /* the fold's dark side, pins, rings, dots; never text (4.4:1) */
-  --coral-ink: #C23B2E;    /* coral as text: 5.3:1 on white, 4.5:1 on paper */
-  --mint: #BFE6E0;
-  --border: #C3CED6;       /* dividers and card edges */
-  --border-light: #D2DAE1;
-  --field-edge: #7A879F;   /* form field edges: 3.6:1 on white, 3.1:1 on paper */
+  /* Pink fills always carry ink text (7.0:1); white on pink is 2.2:1. */
+  --coral: #F48FAA;
+  --coral-hover: #F27C9C;  /* ink on it 6.1:1 */
+  --coral-dark: #D2637F;   /* the fold's dark side, pins, rings, dots; never text (3.6:1) */
+  --coral-ink: #B23A5C;    /* pink as text: 5.8:1 on white, 5.0:1 on paper */
+  --mint: #DCE8D2;
+  --border: #D8CACB;       /* dividers and card edges */
+  --border-light: #E4D9D8;
+  --field-edge: #968592;   /* form field edges: 3.5:1 on white, 3.0:1 on paper */
   /* The lit flap of a folded corner, dark at the crease to light at the tip. */
-  --fold-shade: #AAB7C3;
-  --fold-mid: #D2DAE1;
-  --fold-lit: #EEF2F5;
+  --fold-shade: #C7B8B8;
+  --fold-mid: #E4D9D8;
+  --fold-lit: #F8F3F0;
   /* Two shadows. The float shadow is for things that hover over the page:
      popups, the toast, the sticky buy box, the open mobile menu. The paper shadow
      is for sheets lying on the page; it is a drop-shadow filter so it follows a
      folded corner's outline (see .paper). */
-  --shadow-float: 0 10px 30px rgba(26, 39, 72, 0.10), 0 1px 3px rgba(26, 39, 72, 0.06);
-  --shadow-paper: drop-shadow(0 6px 6px rgba(26, 39, 72, 0.14));
+  --shadow-float: 0 10px 30px rgba(43, 31, 46, 0.10), 0 1px 3px rgba(43, 31, 46, 0.06);
+  --shadow-paper: drop-shadow(0 6px 6px rgba(43, 31, 46, 0.14));
   --focus-ring: 2px solid var(--ink);
-  --field-ring: 0 0 0 3px rgba(212, 72, 58, 0.25);
+  --field-ring: 0 0 0 3px rgba(210, 99, 127, 0.28);
   /* Sora for everything, prices included; Space Mono for receipts only. */
   --font: 'Sora', system-ui, sans-serif;
   --font-mono: 'Space Mono', ui-monospace, monospace;
@@ -103,7 +106,7 @@ h3 { font-size: 1.05rem; }
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Coral always carries navy text: white on coral is 2.8:1. */
+/* The pink (--coral) always carries ink text: white on it is 2.2:1. */
 .btn-coral {
   background: var(--coral);
   color: var(--ink);
@@ -341,8 +344,8 @@ h3 { font-size: 1.05rem; }
 .nav-sell {
   --fold: 12px;
   --fold-shade: var(--coral-dark);
-  --fold-mid: #FF8F83;
-  --fold-lit: #FFC4BD;
+  --fold-mid: #F7A9BD;
+  --fold-lit: #FBD3DE;
   flex-shrink: 0;
   margin-left: auto;
   height: 44px;
@@ -432,13 +435,13 @@ h3 { font-size: 1.05rem; }
   font-weight: 800;
   letter-spacing: -0.02em;
 }
-/* Atticus is a black cat, so on navy only his eyes and ears would show: a thin
+/* Atticus is a black cat, so on the dark footer only his eyes and ears would show: a thin
    lit edge, like light on the edge of folded paper, keeps his outline. Four
    one-pixel shadows make a crisp edge where one blurred shadow would glow. */
 .footer-logo img {
   width: 36px;
   height: 36px;
-  filter: drop-shadow(1px 0 0 #8A97B0) drop-shadow(-1px 0 0 #8A97B0) drop-shadow(0 1px 0 #8A97B0) drop-shadow(0 -1px 0 #8A97B0);
+  filter: drop-shadow(1px 0 0 #A998A8) drop-shadow(-1px 0 0 #A998A8) drop-shadow(0 1px 0 #A998A8) drop-shadow(0 -1px 0 #A998A8);
 }
 .footer-line { margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.5; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
@@ -460,7 +463,7 @@ h3 { font-size: 1.05rem; }
   color: var(--border);
   transition: color 0.2s var(--ease);
 }
-/* Navy text and the navy focus ring vanish here: links turn coral (5.3:1), the ring white. */
+/* Ink text and the ink focus ring vanish here: links turn pink (7.0:1), the ring white. */
 .site-footer :focus-visible { outline-color: var(--white); }
 
 /* --- Layout --- */
@@ -527,20 +530,20 @@ h3 { font-size: 1.05rem; }
 .home-row-head h2 { font-size: 1.625rem; letter-spacing: -0.02em; }
 .home-row-head a { display: flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 0.9375rem; white-space: nowrap; }
 
-/* A mint sheet with a big folded corner; its fold is mint too. */
+/* A leaf-green sheet (--mint) with a big folded corner; its fold is green too. */
 .home-offer { padding-bottom: 3.5rem; }
-.offer-banner-wrap { filter: drop-shadow(0 10px 10px rgba(26, 39, 72, 0.16)); }
+.offer-banner-wrap { filter: drop-shadow(0 10px 10px rgba(43, 31, 46, 0.16)); }
 .offer-banner {
   --fold: 44px;
-  --fold-shade: #6FB3A8;
-  --fold-mid: #8FCBC1;
-  --fold-lit: #B4E0D9;
+  --fold-shade: #8FA47E;
+  --fold-mid: #ABBE9C;
+  --fold-lit: #CFDBC4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1.75rem 2.25rem;
   padding: 2rem;
-  background: linear-gradient(90deg, #CBEDE8 0%, #BFE6E0 48%, #B2DED7 62%, #9CD1C7 62%, #A9DAD2 100%);
+  background: linear-gradient(90deg, #E3ECDB 0%, #DCE8D2 48%, #D0DDC4 62%, #BCCCAE 62%, #C8D6BB 100%);
 }
 .offer-banner-photo {
   flex: 0 1 300px;
@@ -563,7 +566,7 @@ h3 { font-size: 1.05rem; }
   flex: 0 1 320px;
   min-width: 260px;
   transform: rotate(-1.5deg);
-  filter: drop-shadow(6px 8px 0 rgba(26, 39, 72, 0.22));
+  filter: drop-shadow(6px 8px 0 rgba(43, 31, 46, 0.22));
   font-family: var(--font-mono);
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -662,7 +665,7 @@ h3 { font-size: 1.05rem; }
   font-size: 0.9rem;
   color: var(--muted);
 }
-/* Links are navy like the text around them, so a link in a sentence is underlined. */
+/* Links are ink like the text around them, so a link in a sentence is underlined. */
 .auth-card .auth-footer a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .auth-error {
@@ -756,7 +759,7 @@ h3 { font-size: 1.05rem; }
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.4;
-  box-shadow: 0 1px 2px rgba(26, 39, 72, 0.18);
+  box-shadow: 0 1px 2px rgba(43, 31, 46, 0.18);
 }
 .card-media:has(.is-sold) .card-image { filter: grayscale(0.7); opacity: 0.75; }
 .profile-listing-info .status-badge { margin-left: 0.6rem; vertical-align: 0.15em; }
@@ -863,8 +866,8 @@ h3 { font-size: 1.05rem; }
 }
 
 /* Map markers, as in the hero picture: a paper diamond pin whose tip is the
-   point, and a white folded tag beside it (mapTag in app.js). Yellow pins;
-   the one under the pointer, or picked, turns coral, tag and all. */
+   point, and a white folded tag beside it (mapTag in app.js). Dark pink pins;
+   the one under the pointer, or picked, turns the light pink, tag and all. */
 .price-marker { background: none; border: none; }
 .map-tag {
   position: absolute;
@@ -874,7 +877,7 @@ h3 { font-size: 1.05rem; }
   display: flex;
   align-items: flex-start;
   gap: 3px;
-  filter: drop-shadow(0 2px 2px rgba(26, 39, 72, 0.3));
+  filter: drop-shadow(0 2px 2px rgba(43, 31, 46, 0.3));
 }
 .map-pin {
   flex: none;
@@ -883,7 +886,7 @@ h3 { font-size: 1.05rem; }
   clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%);
   background:
     linear-gradient(to bottom, transparent 36%, rgba(0, 0, 0, 0.16) 36%),
-    linear-gradient(90deg, #FFDC82 50%, #E0A322 50%);
+    linear-gradient(90deg, #E27D98 50%, #BD5571 50%);
 }
 .map-tag-face {
   --fold: 7px;
@@ -907,15 +910,15 @@ h3 { font-size: 1.05rem; }
 .price-marker:focus-visible .map-pin {
   background:
     linear-gradient(to bottom, transparent 36%, rgba(0, 0, 0, 0.16) 36%),
-    linear-gradient(90deg, #FF7B6B 50%, var(--coral-dark) 50%);
+    linear-gradient(90deg, #FBC0CF 50%, var(--coral) 50%);
 }
 .price-marker.is-hover .map-tag-face,
 .price-marker.is-active .map-tag-face,
 .price-marker:hover .map-tag-face,
 .price-marker:focus-visible .map-tag-face {
   --fold-shade: var(--coral-dark);
-  --fold-mid: #FF8F83;
-  --fold-lit: #FFC4BD;
+  --fold-mid: #F7A9BD;
+  --fold-lit: #FBD3DE;
   background: var(--coral);
 }
 .price-marker:focus-visible { outline: none; }
@@ -1018,7 +1021,7 @@ h3 { font-size: 1.05rem; }
   opacity: 0.7;
 }
 .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
-/* Selected = coral edge (border + 1px ring), so the ink focus outline still shows around it. */
+/* Selected = pink edge (border + 1px ring), so the ink focus outline still shows around it. */
 .gallery-thumb[aria-pressed="true"] { opacity: 1; border-color: var(--coral-dark); box-shadow: 0 0 0 1px var(--coral-dark); }
 
 .gallery-credit {
@@ -1170,7 +1173,7 @@ h3 { font-size: 1.05rem; }
   border: 1px solid var(--border);
   box-shadow: var(--shadow-float);
 }
-.confirm-dialog::backdrop { background: rgba(26, 39, 72, 0.35); }
+.confirm-dialog::backdrop { background: rgba(43, 31, 46, 0.35); }
 .confirm-dialog p { margin: 0 0 1.25rem; line-height: 1.5; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
 
@@ -1293,7 +1296,7 @@ h3 { font-size: 1.05rem; }
   width: var(--fold, 30px);
   height: var(--fold, 30px);
   background: linear-gradient(45deg, var(--fold-shade) 0%, var(--fold-mid) 30%, var(--fold-lit) 50%, transparent 50%);
-  filter: drop-shadow(-2px 3px 2px rgba(26, 39, 72, 0.4));
+  filter: drop-shadow(-2px 3px 2px rgba(43, 31, 46, 0.4));
   pointer-events: none;
 }
 .paper { filter: var(--shadow-paper); }
@@ -1305,7 +1308,7 @@ h3 { font-size: 1.05rem; }
   display: inline-block;
   flex-shrink: 0;
   font-size: 1rem;
-  filter: drop-shadow(0 3px 3px rgba(26, 39, 72, 0.2));
+  filter: drop-shadow(0 3px 3px rgba(43, 31, 46, 0.2));
 }
 .price-tag-face {
   --fold: 0.6em;

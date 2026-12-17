@@ -20,10 +20,10 @@ def pt(i,row):
     y=[top,mid,bot][row][i]
     return (tx(xs[i],row),y)
 shadow=[pt(i,0) for i in range(5)]+[pt(i,2) for i in range(4,-1,-1)]
-raw('<polygon points="%s" fill="#1A2748" opacity="0.30" filter="url(#blur10)" transform="translate(10,18)"/>'%P(shadow))
+raw('<polygon points="%s" fill="#2B1F2E" opacity="0.30" filter="url(#blur10)" transform="translate(10,18)"/>'%P(shadow))
 raw('<g filter="url(#paper)">')
-lit=[('#D3F0EB','#BDE5DF'),('#C4E9E3','#AFDDD6')]   # upper,lower gradient pairs for lit panels
-shd=[('#93CBC2','#84BFB5'),('#86C1B7','#74B2A7')]
+lit=[('#E4EDDB','#D2E0C6'),('#D8E5CC','#C7D7B8')]   # upper,lower gradient pairs for lit panels
+shd=[('#AAC197','#9CB687'),('#9FB88B','#8DAA78')]
 for i in range(4):
     islit = (i%2==0)
     for row in range(2):
@@ -57,17 +57,17 @@ for x in (108,276,452,620):
     raw('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="5"/>'%(mp(x,1)+mp(x,141)))
 # park block
 pk=[mp(292,48),mp(346,48),mp(346,96),mp(292,96)]
-poly(pk,'#8CCF9E','opacity="0.9"')
+poly(pk,'#8DBE74','opacity="0.9"')
 pk2=[mp(124,112),mp(180,112),mp(180,136),mp(124,136)]
-poly(pk2,'#8CCF9E','opacity="0.9"')
+poly(pk2,'#8DBE74','opacity="0.9"')
 # crease lines: mountain folds highlight, valley fold dark, mid crease
 for i,kind in ((1,'m'),(2,'v'),(3,'m')):
     a,b=pt(i,0),pt(i,2)
     if kind=='m':
         raw('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.4"/>'%(a+b))
     else:
-        raw('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#2E6F66" stroke-opacity="0.55" stroke-width="1.6"/>'%(a+b))
-raw('<polyline points="%s" fill="none" stroke="#2E6F66" stroke-opacity="0.28" stroke-width="1.2"/>'%P([pt(i,1) for i in range(5)]))
+        raw('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#4D603D" stroke-opacity="0.55" stroke-width="1.6"/>'%(a+b))
+raw('<polyline points="%s" fill="none" stroke="#4D603D" stroke-opacity="0.28" stroke-width="1.2"/>'%P([pt(i,1) for i in range(5)]))
 raw('<polyline points="%s" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1" transform="translate(0,-1.2)"/>'%P([pt(i,1) for i in range(5)]))
 raw('</g>')
 
@@ -78,10 +78,11 @@ def tone(hexc,f):
     else: r,g,b=[round(v*(1+f)) for v in (r,g,b)]
     return '#%02X%02X%02X'%(r,g,b)
 PAL={ # front-lit, front-right, side(shade), roof
- 'white':('#FFFFFF','#EDF1F5','#B4C0CC','#D3DBE3'),
- 'coral':('#FF9A8C','#FF7B6B','#C43C2B','#E25645'),
- 'yellow':('#FFDC82','#F8C552','#C48A10','#E0A322'),
- 'navy':('#5068A3','#3C4F86','#17223F','#27376A'),
+ 'white':('#FFFFFF','#F4EEEC','#C7B8B8','#E1D6D5'),
+ 'pink':('#FAB0C3','#F48FAA','#B84A68','#D9668A'),
+ 'blossom':('#FDE2EA','#F9CCD8','#C98D9E','#E8ADBE'),
+ 'plum':('#7A5B80','#614766','#2A1B2E','#45304A'),
+ 'pin':('#EE9AB0','#E27D98','#9E3F59','#BD5571'),  # the map's resting pins (darker pink)
 }
 def house(x,off,w,d,h,r,col):
     fl,fr,side,roof=PAL[col]
@@ -94,8 +95,8 @@ def house(x,off,w,d,h,r,col):
     ov=4.0 # roof overhang flap
     Cx=(C[0]+ov*0.6,C[1]+ov); C2x=(C2[0]+ov*0.6,C2[1]+ov)
     sh=[B,B2,(B2[0]+h*0.62,B2[1]+h*0.17),(B[0]+h*0.62+r*0.3,B[1]+h*0.19),(A[0]+w*0.45,A[1]+7)]
-    raw('<polygon points="%s" fill="#0F2A33" opacity="0.36" filter="url(#blur3)"/>'%P(sh))
-    raw('<polyline points="%s" fill="none" stroke="#0F2A33" stroke-opacity="0.5" stroke-width="3" filter="url(#blur1)"/>'%P([(A[0]-1,A[1]+1.5),(B[0],B[1]+2),(B2[0]+1,B2[1]+1.5)]))
+    raw('<polygon points="%s" fill="#22281C" opacity="0.36" filter="url(#blur3)"/>'%P(sh))
+    raw('<polyline points="%s" fill="none" stroke="#22281C" stroke-opacity="0.5" stroke-width="3" filter="url(#blur1)"/>'%P([(A[0]-1,A[1]+1.5),(B[0],B[1]+2),(B2[0]+1,B2[1]+1.5)]))
     raw('<g filter="url(#paper)">')
     # side wall: two facets
     poly([B,B2,C2],tone(side,-0.06)); poly([B,C2,C],tone(side,0.07))
@@ -113,12 +114,12 @@ def house(x,off,w,d,h,r,col):
     raw('</g>')
     return apex
 houses={ # x, off, w,d,h,r,col
- 'navy':(238,30,40,26,54,20,'navy'),
- 'yellow':(408,26,44,28,48,24,'yellow'),
+ 'plum':(238,30,40,26,54,20,'plum'),
+ 'blossom':(408,26,44,28,48,24,'blossom'),
  'whiteR':(568,36,42,26,40,22,'white'),
  'whiteL':(52,58,48,30,48,26,'white'),
- 'coralM':(312,104,52,32,46,28,'coral'),
- 'coralR':(598,108,46,28,42,24,'coral'),
+ 'pinkM':(312,104,52,32,46,28,'pink'),
+ 'pinkR':(598,108,46,28,42,24,'pink'),
 }
 apx={}
 for k,hx in sorted(houses.items(),key=lambda kv:kv[1][1]):
@@ -127,23 +128,23 @@ for k,hx in sorted(houses.items(),key=lambda kv:kv[1][1]):
 def pin(cx,cy,price,col,ground):
     l,m,dd,dk=PAL[col]
     s=11
-    if ground: raw('<ellipse cx="%.1f" cy="%.1f" rx="9" ry="3" fill="#0F2A33" opacity="0.4" filter="url(#blur3)"/>'%(cx+3,ground))
+    if ground: raw('<ellipse cx="%.1f" cy="%.1f" rx="9" ry="3" fill="#22281C" opacity="0.4" filter="url(#blur3)"/>'%(cx+3,ground))
     tw=14+len(price)*9.2
     x0=cx+17; y0=cy-13
-    raw('<polygon points="%s" fill="#0F2A33" opacity="0.3" filter="url(#blur3)" transform="translate(3,5)"/>'%P([(x0,y0),(x0+tw,y0),(x0+tw,y0+24),(x0,y0+24)]))
+    raw('<polygon points="%s" fill="#22281C" opacity="0.3" filter="url(#blur3)" transform="translate(3,5)"/>'%P([(x0,y0),(x0+tw,y0),(x0+tw,y0+24),(x0,y0+24)]))
     raw('<g filter="url(#paper)">')
     poly([(cx,cy-s),(cx-s,cy),(cx,cy+1)],l)
     poly([(cx,cy-s),(cx+s,cy),(cx,cy+1)],m)
     poly([(cx-s,cy),(cx,cy+1),(cx,cy+s*1.7)],dk)
     poly([(cx+s,cy),(cx,cy+1),(cx,cy+s*1.7)],dd)
     poly([(x0,y0+1.5),(x0+tw*0.5,y0),(x0+tw*0.5,y0+24),(x0,y0+25)],'#FFFFFF')
-    poly([(x0+tw*0.5,y0),(x0+tw,y0+1.5),(x0+tw,y0+25),(x0+tw*0.5,y0+24)],'#E3E9EF')
+    poly([(x0+tw*0.5,y0),(x0+tw,y0+1.5),(x0+tw,y0+25),(x0+tw*0.5,y0+24)],'#EDE4E2')
     raw('</g>')
-    raw('<text x="%.1f" y="%.1f" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="14.5" fill="#1A2748">%s</text>'%(x0+tw/2,y0+17.5,price))
-a1=apx['whiteL']; pin(a1[0]+6,a1[1]-26,'$70','coral',None)
-a2=apx['whiteR']; pin(a2[0]+6,a2[1]-26,'$180','yellow',None)
-g=mp(176,112); pin(g[0],g[1]-22,'$110','yellow',g[1])
-g=mp(452,100); pin(g[0],g[1]-22,'$650','coral',g[1])
+    raw('<text x="%.1f" y="%.1f" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="14.5" fill="#2B1F2E">%s</text>'%(x0+tw/2,y0+17.5,price))
+a1=apx['whiteL']; pin(a1[0]+6,a1[1]-26,'$70','pink',None)
+a2=apx['whiteR']; pin(a2[0]+6,a2[1]-26,'$180','pin',None)
+g=mp(176,112); pin(g[0],g[1]-22,'$110','pin',g[1])
+g=mp(452,100); pin(g[0],g[1]-22,'$650','pink',g[1])
 
 # ---- Atticus, sitting on the front of the map (atticus-cat.svg, drawn by
 # atticus-cat-gen.py; its viewBox is 240x300 with the paws at y=284)
@@ -153,16 +154,16 @@ cat_body = re.sub(r'^.*?<svg[^>]*>|</svg>\s*$', '', cat_src, flags=re.S)
 CAT_X, CAT_OFF, CAT_H = 556, 134, 92      # where his paws land on the map, and his height
 cx_, cy_ = mp(CAT_X, CAT_OFF)
 s = CAT_H / 300.0
-raw('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="4" fill="#0F2A33" opacity="0.35" filter="url(#blur3)"/>' % (cx_ + 4, cy_ + 1, 80 * s * 1.1))
+raw('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="4" fill="#22281C" opacity="0.35" filter="url(#blur3)"/>' % (cx_ + 4, cy_ + 1, 80 * s * 1.1))
 raw('<g transform="translate(%.1f,%.1f) scale(%.4f)">%s</g>' % (cx_ - 120 * s, cy_ - 284 * s, s, cat_body))
 
 # ---- paper plane
 raw('<g transform="translate(66,-2) scale(0.8)">')
-raw('<polygon points="%s" fill="#0F2A33" opacity="0.15" filter="url(#blur6)" transform="translate(-14,104)"/>'%P([(300,44),(398,14),(356,70)]))
+raw('<polygon points="%s" fill="#22281C" opacity="0.15" filter="url(#blur6)" transform="translate(-14,104)"/>'%P([(300,44),(398,14),(356,70)]))
 raw('<g filter="url(#paper)">')
 poly([(296,44),(398,12),(340,54)],'#FFFFFF')
-poly([(398,12),(340,54),(360,78)],'#D9E1E8')
-poly([(398,12),(340,54),(346,67)],'#A9B6C3')
+poly([(398,12),(340,54),(360,78)],'#E6DCDA')
+poly([(398,12),(340,54),(346,67)],'#BCAAAA')
 raw('<line x1="398" y1="12" x2="340" y2="54" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1"/>')
 raw('</g></g>')
 
