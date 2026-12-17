@@ -725,6 +725,18 @@ h3 { font-size: 1.05rem; }
 .status-badge.is-pending { background: var(--mint); color: var(--ink); }
 .status-badge.is-sold { background: var(--ink); color: var(--white); }
 .card-media .status-badge { position: absolute; top: 0.6rem; left: 0.6rem; }
+.card-condition {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.15rem 0.5rem;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 1px 2px rgba(26, 39, 72, 0.18);
+}
 .card-media:has(.is-sold) .card-image { filter: grayscale(0.7); opacity: 0.75; }
 .profile-listing-info .status-badge { margin-left: 0.6rem; vertical-align: 0.15em; }
 .detail-price .status-badge { margin-left: 0.75rem; vertical-align: 0.4em; font-size: 0.8rem; letter-spacing: 0; }

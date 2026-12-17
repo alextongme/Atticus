@@ -11,6 +11,7 @@ const messages = require('../lib/messages');
 const { toPoint, withLocation } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
 const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
+const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
 
 const SALT_ROUNDS = 10;
 
@@ -96,7 +97,6 @@ async function savePhotos(db, files, sandbox) {
 // --- Listing fields ---
 const MAX_TITLE = 100;
 const MAX_DESCRIPTION = 2000;
-const MAX_CATEGORY = 50;
 
 // A number from JSON, or from a form field (a string). NaN for anything else,
 // an empty string included.
@@ -147,10 +147,13 @@ function readListingFields(body) {
   }
 
   if (!isBlank(body.category)) {
-    if (typeof body.category !== 'string' || body.category.length > MAX_CATEGORY) {
-      return { error: 'Category must be text' };
-    }
+    if (!CATEGORIES.includes(body.category)) return { error: 'Pick one of the categories' };
     fields.category = body.category;
+  }
+
+  if (!isBlank(body.condition)) {
+    if (!CONDITIONS.includes(body.condition)) return { error: 'Pick one of the conditions' };
+    fields.condition = body.condition;
   }
 
   if (!isBlank(body.latitude)) {
@@ -477,6 +480,7 @@ router.post('/listings', authenticate, uploadImages, async (req, res) => {
       quantity: fields.quantity === undefined ? 1 : fields.quantity,
       description: fields.description || '',
       category: fields.category || 'other',
+      condition: fields.condition || null,
       latitude: fields.latitude === undefined ? null : fields.latitude,
       longitude: fields.longitude === undefined ? null : fields.longitude,
       images,
@@ -496,9 +500,9 @@ router.put('/listings/:id', authenticate, async (req, res) => {
   try {
     const { fields, error } = readListingFields(req.body);
     if (error) return res.status(400).json({ error });
-    // An edit changes these five; where the listing sits on the map stays.
+    // An edit changes these six; where the listing sits on the map stays.
     const changes = {};
-    for (const name of ['title', 'price', 'quantity', 'description', 'category']) {
+    for (const name of ['title', 'price', 'quantity', 'description', 'category', 'condition']) {
       if (fields[name] !== undefined) changes[name] = fields[name];
     }
     if (Object.keys(changes).length === 0) {

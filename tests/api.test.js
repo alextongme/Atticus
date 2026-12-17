@@ -563,6 +563,10 @@ test('a new listing with a bad field is refused', async () => {
     { quantity: 'many' },
     { description: { text: 'hi' } },
     { category: 7 },
+    { category: 'furniture' },
+    { category: 'Electronics' },
+    { condition: 'mint' },
+    { condition: ['good'] },
     { latitude: 91, longitude: 0 },
     { latitude: 0, longitude: 'east' },
   ];
@@ -583,8 +587,30 @@ test('a new listing treats blank form fields as not sent', async () => {
   assert.equal(body.price, 0);
   assert.equal(body.quantity, 1);
   assert.equal(body.category, 'other');
+  assert.equal(body.condition, null);
   assert.equal(body.latitude, null);
   assert.equal(body.longitude, null);
+});
+
+test('a listing keeps its condition, and an edit can change it', async () => {
+  const { request } = await signedInUser();
+  const id = await createListing(request, { category: 'sports', condition: 'like-new' });
+  assert.equal((await request('GET', `/api/listings/${id}`)).body.condition, 'like-new');
+
+  const updated = await request('PUT', `/api/listings/${id}`, { condition: 'fair' });
+  assert.equal(updated.body.condition, 'fair');
+  assert.equal(updated.body.category, 'sports');
+});
+
+test('the page and the server know the same categories and conditions', () => {
+  const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  const keysOf = name => {
+    const block = page.match(new RegExp('var ' + name + ' = \\{([^}]*)\\}'))[1];
+    return [...block.matchAll(/^\s*'?([a-z-]+)'?:/gm)].map(m => m[1]);
+  };
+  assert.deepEqual(keysOf('CATEGORIES'), CATEGORIES);
+  assert.deepEqual(keysOf('CONDITIONS'), CONDITIONS);
 });
 
 test('editing a listing with a bad field is refused and changes nothing', async () => {
@@ -600,6 +626,8 @@ test('editing a listing with a bad field is refused and changes nothing', async 
     { quantity: '2.5' },
     { description: 12 },
     { category: {} },
+    { category: 'furniture' },
+    { condition: 'mint' },
     {},
   ];
 

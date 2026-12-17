@@ -172,6 +172,14 @@ var CATEGORIES = {
   baby: 'Baby & Child',
   other: 'Other',
 };
+// The same keys as lib/catalog.js on the server.
+var CONDITIONS = {
+  'new': 'New',
+  'like-new': 'Like new',
+  good: 'Good',
+  fair: 'Fair',
+  parts: 'For parts',
+};
 
 // --- Router ---
 function Router() {
@@ -395,7 +403,9 @@ function listingCard(l) {
 
   return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
     '<div class="card-sheet folded">' +
-      '<div class="card-media">' + imgHtml + statusBadge(l) + '</div>' +
+      '<div class="card-media">' + imgHtml + statusBadge(l) +
+        (CONDITIONS[l.condition] ? '<span class="card-condition">' + CONDITIONS[l.condition] + '</span>' : '') +
+      '</div>' +
       '<div class="card-body">' +
         '<div class="card-top">' +
           '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + '</span>' +
@@ -526,11 +536,23 @@ function priceInput(id, attrs) {
   '</div>';
 }
 
-function categoryOptions(selected) {
-  return '<option value="">Select a category</option>' +
-    Object.keys(CATEGORIES).map(function(key) {
-      return '<option value="' + key + '"' + (selected === key ? ' selected' : '') + '>' + CATEGORIES[key] + '</option>';
+function selectOptions(labels, prompt, selected) {
+  return '<option value="">' + prompt + '</option>' +
+    Object.keys(labels).map(function(key) {
+      return '<option value="' + key + '"' + (selected === key ? ' selected' : '') + '>' + labels[key] + '</option>';
     }).join('');
+}
+function categoryOptions(selected) { return selectOptions(CATEGORIES, 'Select a category', selected); }
+function conditionOptions(selected) { return selectOptions(CONDITIONS, 'Select a condition', selected); }
+
+// Category and condition, side by side on the sell and edit forms.
+function categoryConditionRow(prefix, l) {
+  return '<div class="form-row">' +
+    '<div class="form-group"><label class="form-label" for="' + prefix + 'Category">Category</label>' +
+      '<select class="form-select" id="' + prefix + 'Category" name="category" required>' + categoryOptions(l && l.category) + '</select></div>' +
+    '<div class="form-group"><label class="form-label" for="' + prefix + 'Condition">Condition</label>' +
+      '<select class="form-select" id="' + prefix + 'Condition" name="condition" required>' + conditionOptions(l && l.condition) + '</select></div>' +
+  '</div>';
 }
 
 // =====================
@@ -1134,7 +1156,8 @@ function listingDetailPage(params) {
           '<div class="detail-grid">' +
             '<div class="detail-gallery">' + galleryHtml(l) + '</div>' +
             '<div class="buy-box-wrap paper"><aside class="buy-box folded" aria-label="Listing summary">' +
-              '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
+              '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) +
+                (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
               '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
               contact +
@@ -1150,6 +1173,7 @@ function listingDetailPage(params) {
               '<p class="detail-desc">' + escapeHtml(l.description) + '</p>' +
               '<h2 class="detail-subhead">Details</h2>' +
               '<dl class="detail-meta">' +
+                (CONDITIONS[l.condition] ? '<div><dt>Condition</dt><dd>' + CONDITIONS[l.condition] + '</dd></div>' : '') +
                 '<div><dt>Quantity</dt><dd>' + escapeHtml(String(l.quantity || 1)) + '</dd></div>' +
               '</dl>' +
             '</div>' +
@@ -1287,8 +1311,7 @@ var sellPage = requireAuth(function() {
           '</div>' +
           '<div class="form-group"><label class="form-label" for="sellDescription">Description</label>' +
             '<textarea class="form-textarea" id="sellDescription" name="description" placeholder="Describe your item in detail..." required></textarea></div>' +
-          '<div class="form-group"><label class="form-label" for="sellCategory">Category</label>' +
-            '<select class="form-select" id="sellCategory" name="category" required>' + categoryOptions() + '</select></div>' +
+          categoryConditionRow('sell') +
           '<div class="form-group">' +
             '<span class="form-label-text">Photos (up to 5)</span>' +
             '<input class="dropzone-input" type="file" id="images" name="images" accept="image/*" multiple aria-describedby="dropzoneHint">' +
@@ -1368,6 +1391,7 @@ var sellPage = requireAuth(function() {
           fd.append('quantity', this.quantity.value);
           fd.append('description', this.description.value);
           fd.append('category', this.category.value);
+          fd.append('condition', this.condition.value);
           fd.append('latitude', this.latitude.value);
           fd.append('longitude', this.longitude.value);
           var photos = await Promise.all(Array.from(fileInput.files).map(shrinkPhoto));
@@ -1407,8 +1431,7 @@ var editPage = requireAuth(function(params) {
             '</div>' +
             '<div class="form-group"><label class="form-label" for="editDescription">Description</label>' +
               '<textarea class="form-textarea" id="editDescription" name="description" required>' + escapeHtml(l.description) + '</textarea></div>' +
-            '<div class="form-group"><label class="form-label" for="editCategory">Category</label>' +
-              '<select class="form-select" id="editCategory" name="category" required>' + categoryOptions(l.category) + '</select></div>' +
+            categoryConditionRow('edit', l) +
             '<div class="form-actions">' +
               '<button class="btn btn-coral" type="submit" style="flex:1">Update Listing</button>' +
               '<a href="#/profile" class="btn btn-outline">Cancel</a>' +
@@ -1422,6 +1445,7 @@ var editPage = requireAuth(function(params) {
             await API.updateListing(params.id, {
               title: this.title.value, price: this.price.value, quantity: this.quantity.value,
               description: this.description.value, category: this.category.value,
+              condition: this.condition.value,
             });
             showToast('Listing updated!');
             router.navigate('/profile');

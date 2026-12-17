@@ -188,6 +188,10 @@ with its armchairs sold (Kwame has paid), which shows the badge on the account p
 **2.3 Condition, and a fixed category list.** Add a condition field (New, Like new, Good, Fair, For
 parts) to the sell and edit forms, cards and the listing page; give every sample listing one. The server
 accepts only the known categories (today it takes any text up to 50 characters).
+*Done 2026-12-17.* The keys live in `lib/catalog.js`; a test checks the page's labels use the same keys.
+My call on placement: the condition sits on the card's photo as a small white label (bottom left), so the
+card's one text line stays free for the walk and the place in 2.5. Listings made before this have no
+condition and show none; the server still takes a listing without one, the forms require it.
 
 **2.4 Search that filters, sorts and pages.** Today search matches the title only, the category filter
 runs in the browser, and the API returns every listing in one answer.
