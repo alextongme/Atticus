@@ -158,6 +158,16 @@ BarGain", the 2016 title art), the address, the repo name and the hidden names.
 - Whether another product is called Atticus: one search on 2026-12-17 found no marketplace, and found two
   legal-tech companies and a book-formatting tool.
 
+*Done 2026-12-17 in this repo, waiting on DNS to ship.* The address lines, README badge and clone lines now
+say `atticus.alextong.me` and `alextongme/Atticus`. `vercel.json` sends every `bargain.alextong.me` path to
+the same path on `atticus.alextong.me` (308); it is there, not in the server's `REDIRECT_TO`, because Vercel
+serves `public/` without touching Express. Also renamed: the package name, the dev session secret and the
+test database prefix. Left on purpose: the database name `bargain` in `lib/dbConnect.js` (renaming it would
+orphan the live data) and `render.yaml` (old Render setup). This ships only once
+`dig +short A atticus.alextong.me` answers `76.76.21.21` (Alex's A record at Squarespace, host `atticus`);
+pushed before that, bargain would redirect to a dead host. The repo rename and the alextong.me card follow
+the push.
+
 ## Part 2: marketplace features
 
 Found by reading the code on 2026-12-17. Ordered by how much each one makes the app feel real.

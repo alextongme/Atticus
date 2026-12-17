@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bargain.alextong.me/sitemap.xml
+Sitemap: https://atticus.alextong.me/sitemap.xml

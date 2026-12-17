@@ -1,10 +1,10 @@
 # Atticus
 
-[![CI](https://github.com/alextongme/BarGain/actions/workflows/ci.yml/badge.svg)](https://github.com/alextongme/BarGain/actions/workflows/ci.yml)
+[![CI](https://github.com/alextongme/Atticus/actions/workflows/ci.yml/badge.svg)](https://github.com/alextongme/Atticus/actions/workflows/ci.yml)
 
 A marketplace for your neighborhood: post things for sale, find what is a short walk away on a live map, make an offer, and meet in public to swap. Atticus, the mascot, is a black cat folded from paper. (Until December 2026 this was BarGain: *"The only bar that doesn't sell alcohol."*)
 
-**Live demo: https://bargain.alextong.me/**
+**Live demo: https://atticus.alextong.me/**
 
 ![Atticus's browse page, signed in to the demo account: paper-card listings with photos, prices, condition and neighbourhood on the left, and on the right a map of New York with each listing's price on a folded pin](./docs/browse.jpg)
 
@@ -31,7 +31,7 @@ The demo is public and anyone can post, so every visitor gets a private sandbox.
 ## Run it locally
 
 ```bash
-git clone https://github.com/alextongme/BarGain.git && cd BarGain
+git clone https://github.com/alextongme/Atticus.git && cd Atticus
 npm install
 npm start
 ```
