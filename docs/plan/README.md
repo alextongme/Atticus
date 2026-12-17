@@ -327,8 +327,9 @@ swishes his tail, a click makes him hop. Six small motions from /ui-ideas went i
 pops, the Sell and SEND OFFER folds open, a first offer throws paper scraps (canvas-confetti, vendored), the
 hero word turns closet → garage → neighborhood, icon-only controls get tooltips, and the edit page's loader
 is a book turning a page. The map is OpenFreeMap's vector tiles in Sakura colours (Alex picked a free restyle
-over Google Maps, which needs a billing account). Still owed: the share card (og-image) rendered *with* the
-cat, and the alextong.me card's clip, both when Alex says the design has settled.
+over Google Maps, which needs a billing account). The share card (`og-image.jpg`) was rendered
+before the hero left the cat out, so it still shows him; `atticus-icons-gen.py` says how to render it again
+with him. Still owed: the alextong.me card's clip, when Alex says the design has settled.
 
 ## Not doing, and why
 

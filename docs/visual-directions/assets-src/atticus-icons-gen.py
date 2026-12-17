@@ -11,7 +11,12 @@ Render (see docs/plan/README.md, step 1.7):
       A tiny window renders blank in headless Chrome, so shoot big and scale down.
   chrome --headless --window-size=1200,630 --virtual-time-budget=5000 --screenshot=og.png og.html
       then save as og-image.jpg (quality 86).
-og.html reads hero-map.webp from the same folder: copy public/images/hero-map.webp there first.
+og.html reads hero-map.webp from the same folder. Don't copy public/images/hero-map.webp: since
+2026-12-17 it leaves Atticus out (the page lays the moving cat over it). Render one with him instead:
+  python3 crease-hero-gen.py transparent        (no 'nocat'; writes hero.html)
+  chrome --headless --hide-scrollbars --default-background-color=00000000 --window-size=1440,560
+      --virtual-time-budget=5000 --screenshot=hero.png hero.html
+      then save as hero-map.webp with Pillow.
 """
 import os
 import re
