@@ -8,7 +8,7 @@ const { MemoryDb } = require('../lib/memoryDb');
 const { ensureDemoData, DEMO_USERNAME } = require('../lib/seed');
 const { ensureMoreSellers, SELLERS } = require('../lib/seedMore');
 
-const CATEGORIES = ['electronics', 'cars', 'sports', 'home', 'media', 'fashion', 'baby', 'other'];
+const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
 
 async function seededDb() {
   const db = new MemoryDb();
@@ -26,6 +26,7 @@ test('adds six sellers with four listings each, all with a photo and a New York 
   assert.equal(seeded.length, 24);
   for (const listing of seeded) {
     assert.ok(CATEGORIES.includes(listing.category), listing.title);
+    assert.ok(CONDITIONS.includes(listing.condition), listing.title);
     assert.equal(typeof listing.price, 'number');
     assert.match(listing.images[0], /^\/images\/listings\/.+\.jpg$/);
     assert.ok(listing.latitude > 40.6 && listing.latitude < 40.9, listing.title);

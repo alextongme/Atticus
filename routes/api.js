@@ -8,8 +8,11 @@ const { getDB } = require('../lib/dbConnect');
 const { ensureDemoData } = require('../lib/seed');
 const { visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } = require('../lib/sandbox');
 const messages = require('../lib/messages');
-const { toPoint, withLocation } = require('../lib/geo');
+const { toPoint, withLocation, approximatePoint } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
+const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
+const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+const { neighborhoodOf } = require('../lib/neighborhoods');
 
 const SALT_ROUNDS = 10;
 
@@ -95,7 +98,6 @@ async function savePhotos(db, files, sandbox) {
 // --- Listing fields ---
 const MAX_TITLE = 100;
 const MAX_DESCRIPTION = 2000;
-const MAX_CATEGORY = 50;
 
 // A number from JSON, or from a form field (a string). NaN for anything else,
 // an empty string included.
@@ -146,10 +148,13 @@ function readListingFields(body) {
   }
 
   if (!isBlank(body.category)) {
-    if (typeof body.category !== 'string' || body.category.length > MAX_CATEGORY) {
-      return { error: 'Category must be text' };
-    }
+    if (!CATEGORIES.includes(body.category)) return { error: 'Pick one of the categories' };
     fields.category = body.category;
+  }
+
+  if (!isBlank(body.condition)) {
+    if (!CONDITIONS.includes(body.condition)) return { error: 'Pick one of the conditions' };
+    fields.condition = body.condition;
   }
 
   if (!isBlank(body.latitude)) {
@@ -204,13 +209,146 @@ function readNear(query) {
 
 // The listings a filter lets through: all of them, or with ?near the nearest
 // first, found by MongoDB's 2dsphere index (lib/dbConnect.js creates it).
+// Distances are to each listing's approximate point (see publicListing).
 async function findListings(db, filter, near) {
   const listings = db.collection('listings');
   if (!near) return listings.find(filter).toArray();
-  const geoNear = { near: near.point, key: 'location', distanceField: 'distance', spherical: true, query: filter };
+  const geoNear = { near: near.point, key: 'approxLocation', distanceField: 'distance', spherical: true, query: filter };
   if (near.within) geoNear.maxDistance = near.within;
   const found = await listings.aggregate([{ $geoNear: geoNear }, { $limit: near.limit }]).toArray();
   return found.map(l => ({ ...l, distance: Math.round(l.distance) }));
+}
+
+// --- Search ---
+// GET /listings/search: what is for sale, filtered, sorted and a page at a
+// time. ?q matches the title or the description; ?category and ?condition
+// take one key each; ?min and ?max bound the price (both included); ?near
+// with ?within keeps to a distance; ?sort is nearest (needs ?near), newest,
+// price-asc or price-desc; ?page counts from 1.
+const PAGE_SIZE = 24;
+const MAX_PAGE = 1000;
+const MAX_QUERY = 100;
+const SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  'price-asc': { price: 1, _id: 1 },
+  'price-desc': { price: -1, _id: -1 },
+};
+
+// Returns { error }, or { search } with every parameter checked.
+function readSearch(query) {
+  // ?q=a&q=b arrives as a list and ?q[a]=b as an object: each must be one string.
+  for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page']) {
+    if (query[name] !== undefined && typeof query[name] !== 'string') {
+      return { error: name === 'q' ? 'Send one search term' : `Send one ${name}` };
+    }
+  }
+  const { near, error } = readNear(query);
+  if (error) return { error };
+  const search = { near, q: (query.q || '').trim(), page: 1 };
+  if (search.q.length > MAX_QUERY) return { error: `Search for up to ${MAX_QUERY} characters` };
+
+  if (!isBlank(query.category)) {
+    if (!CATEGORIES.includes(query.category)) return { error: 'Pick one of the categories' };
+    search.category = query.category;
+  }
+  if (!isBlank(query.condition)) {
+    if (!CONDITIONS.includes(query.condition)) return { error: 'Pick one of the conditions' };
+    search.condition = query.condition;
+  }
+  for (const name of ['min', 'max']) {
+    if (isBlank(query[name])) continue;
+    const price = toNumber(query[name]);
+    if (!Number.isFinite(price) || price < 0) return { error: `${name} must be a price, 0 or more` };
+    search[name] = price;
+  }
+  if (search.min !== undefined && search.max !== undefined && search.min > search.max) {
+    return { error: 'min must not be above max' };
+  }
+
+  search.sort = query.sort || (near ? 'nearest' : 'newest');
+  if (search.sort === 'nearest' && !near) return { error: 'Sorting by nearest needs near' };
+  if (search.sort !== 'nearest' && !SORTS[search.sort]) {
+    return { error: 'sort must be nearest, newest, price-asc or price-desc' };
+  }
+
+  if (!isBlank(query.page)) {
+    const page = toNumber(query.page);
+    if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
+      return { error: `page must be a whole number from 1 to ${MAX_PAGE}` };
+    }
+    search.page = page;
+  }
+  return { search };
+}
+
+// Add the search's own conditions to the listings a visitor may see.
+function searchFilter(filter, search) {
+  const narrowed = { ...filter };
+  if (search.q) {
+    const pattern = { $regex: search.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    // `filter` may hold its own $or (the visitor's sandbox), so this one goes under $and.
+    narrowed.$and = [{ $or: [{ title: pattern }, { description: pattern }] }];
+  }
+  if (search.category) narrowed.category = search.category;
+  if (search.condition) narrowed.condition = search.condition;
+  if (search.min !== undefined || search.max !== undefined) {
+    narrowed.price = {};
+    if (search.min !== undefined) narrowed.price.$gte = search.min;
+    if (search.max !== undefined) narrowed.price.$lte = search.max;
+  }
+  return narrowed;
+}
+
+// One page of the listings a filter lets through, and how many there are in all.
+async function searchListings(db, filter, search) {
+  const listings = db.collection('listings');
+  const skip = (search.page - 1) * PAGE_SIZE;
+  if (!search.near) {
+    const [page, total] = await Promise.all([
+      listings.find(filter).sort(SORTS[search.sort]).skip(skip).limit(PAGE_SIZE).toArray(),
+      listings.countDocuments(filter),
+    ]);
+    return { listings: page, total };
+  }
+  const geoNear = { near: search.near.point, key: 'approxLocation', distanceField: 'distance', spherical: true, query: filter };
+  if (search.near.within) geoNear.maxDistance = search.near.within;
+  const sorted = search.sort === 'nearest' ? [] : [{ $sort: SORTS[search.sort] }];
+  const [page, counted] = await Promise.all([
+    listings.aggregate([{ $geoNear: geoNear }, ...sorted, { $skip: skip }, { $limit: PAGE_SIZE }]).toArray(),
+    listings.aggregate([{ $geoNear: geoNear }, { $count: 'total' }]).toArray(),
+  ]);
+  return {
+    listings: page.map(l => ({ ...l, distance: Math.round(l.distance) })),
+    total: counted.length ? counted[0].total : 0,
+  };
+}
+
+// --- What a listing shows ---
+// A listing as `viewerId` (the signed-in visitor, if any) sees it.
+// - A seller's email and phone stay on their account: buyers reach them
+//   through messages. Listings stopped copying them on 2026-12-17; this also
+//   hides them on any older row still holding them.
+// - It names its New York neighbourhood (null outside lib/neighborhoods.js),
+//   worked out from the exact point.
+// - Only the seller sees the exact point. Anyone else gets the approximate
+//   one, 40 to 150 m off (lib/geo.js), marked `approximate`, with a distance
+//   rounded to 100 m. Distance searches run on the approximate point too
+//   (findListings, searchListings), so no answer can find the real spot.
+//   Neither GeoJSON copy leaves the server.
+function publicListing({ email, tel, location, approxLocation, ...listing }, viewerId) {
+  const shown = { ...listing, neighborhood: neighborhoodOf(listing.latitude, listing.longitude), approximate: false };
+  const own = viewerId && listing.sellerId === String(viewerId);
+  if (own || typeof listing.latitude !== 'number' || typeof listing.longitude !== 'number') return shown;
+  Object.assign(shown, approximatePoint({ ...listing, approxLocation }), { approximate: true });
+  if (typeof listing.distance === 'number') shown.distance = Math.round(listing.distance / 100) * 100;
+  return shown;
+}
+
+// Listings as one visitor sees them: seller names, each one's status for this
+// visitor (`deals` from dealsFor), and publicListing's rules.
+async function listingsForVisitors(db, listings, session, deals = {}) {
+  return withStatus(await messages.withSellerNames(db, listings), deals)
+    .map(listing => publicListing(listing, session.userId));
 }
 
 // --- Auth Middleware ---
@@ -277,6 +415,27 @@ const authLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   message: 'Too many sign-in attempts from your network. Wait a few minutes and try again.',
+});
+
+// Limits on writing, per address, so a script can't fill the database. Each
+// is shared by the routes that do the same thing (both ways to send a
+// message count together). Set well above what a person does by hand.
+const MINUTE = 60 * 1000;
+const listingLimit = rateLimit({
+  windowMs: 60 * MINUTE, max: 20,
+  message: 'You have posted a lot of listings this hour. Wait a while and try again.',
+});
+const messageLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 60,
+  message: 'You are sending messages very fast. Wait a few minutes and try again.',
+});
+const offerLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 30,
+  message: 'You are making offers very fast. Wait a few minutes and try again.',
+});
+const favoriteLimit = rateLimit({
+  windowMs: 15 * MINUTE, max: 120,
+  message: 'You are saving and unsaving very fast. Wait a few minutes and try again.',
 });
 
 // A username or password has to be a non-empty string. Anything else (an
@@ -393,8 +552,9 @@ router.get('/listings', async (req, res) => {
     const { near, error } = readNear(req.query);
     if (error) return res.status(400).json({ error });
     const db = await getDB();
-    const listings = await findListings(db, visibleListings(req.session), near);
-    res.json(await messages.withSellerNames(db, listings));
+    const deals = await dealsFor(db, req.session);
+    const listings = await findListings(db, forSale(visibleListings(req.session), deals), near);
+    res.json(await listingsForVisitors(db, listings, req.session, deals));
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch listings' });
   }
@@ -402,21 +562,18 @@ router.get('/listings', async (req, res) => {
 
 router.get('/listings/search', async (req, res) => {
   try {
-    const q = req.query.q || '';
-    // ?q=a&q=b arrives as a list, not a string.
-    if (typeof q !== 'string') {
-      return res.status(400).json({ error: 'Send one search term' });
-    }
-    const { near, error } = readNear(req.query);
+    const { search, error } = readSearch(req.query);
     if (error) return res.status(400).json({ error });
-    const filter = visibleListings(req.session);
-    if (q) {
-      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.title = { $regex: escaped, $options: 'i' };
-    }
     const db = await getDB();
-    const listings = await findListings(db, filter, near);
-    res.json(await messages.withSellerNames(db, listings));
+    const deals = await dealsFor(db, req.session);
+    const filter = searchFilter(forSale(visibleListings(req.session), deals), search);
+    const { listings, total } = await searchListings(db, filter, search);
+    res.json({
+      listings: await listingsForVisitors(db, listings, req.session, deals),
+      total,
+      page: search.page,
+      pageSize: PAGE_SIZE,
+    });
   } catch (err) {
     res.status(500).json({ error: 'Search failed' });
   }
@@ -430,14 +587,14 @@ router.get('/listings/:id', async (req, res) => {
       ...visibleListings(req.session),
     });
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    const [named] = await messages.withSellerNames(db, [listing]);
-    res.json(named);
+    const [shown] = await listingsForVisitors(db, [listing], req.session, await dealsFor(db, req.session));
+    res.json(shown);
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
 });
 
-router.post('/listings', authenticate, uploadImages, async (req, res) => {
+router.post('/listings', listingLimit, authenticate, uploadImages, async (req, res) => {
   let db;
   let images = [];
   try {
@@ -462,10 +619,9 @@ router.post('/listings', authenticate, uploadImages, async (req, res) => {
       quantity: fields.quantity === undefined ? 1 : fields.quantity,
       description: fields.description || '',
       category: fields.category || 'other',
+      condition: fields.condition || null,
       latitude: fields.latitude === undefined ? null : fields.latitude,
       longitude: fields.longitude === undefined ? null : fields.longitude,
-      email: req.user.email,
-      tel: req.user.tel,
       images,
       favoriteUsers: [],
       createdAt: new Date(),
@@ -483,9 +639,9 @@ router.put('/listings/:id', authenticate, async (req, res) => {
   try {
     const { fields, error } = readListingFields(req.body);
     if (error) return res.status(400).json({ error });
-    // An edit changes these five; where the listing sits on the map stays.
+    // An edit changes these six; where the listing sits on the map stays.
     const changes = {};
-    for (const name of ['title', 'price', 'quantity', 'description', 'category']) {
+    for (const name of ['title', 'price', 'quantity', 'description', 'category', 'condition']) {
       if (fields[name] !== undefined) changes[name] = fields[name];
     }
     if (Object.keys(changes).length === 0) {
@@ -498,7 +654,28 @@ router.put('/listings/:id', authenticate, async (req, res) => {
       { returnDocument: 'after' }
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
-    res.json(result);
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
+  } catch (err) {
+    res.status(400).json({ error: 'Invalid listing ID' });
+  }
+});
+
+// The seller marks their listing sold, or puts it back on sale (a buyer who
+// never came, a sale that fell through).
+router.put('/listings/:id/status', authenticate, async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (status !== 'sold' && status !== 'available') {
+      return res.status(400).json({ error: 'Status must be sold or available' });
+    }
+    const db = await getDB();
+    const result = await db.collection('listings').findOneAndUpdate(
+      { _id: new ObjectId(req.params.id), sellerId: String(req.session.userId), sandbox: req.user.sandbox },
+      { $set: { status } },
+      { returnDocument: 'after' }
+    );
+    if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -543,13 +720,17 @@ router.get('/profile', authenticate, async (req, res) => {
       : [];
 
     const { password, ...user } = req.user;
-    res.json({ user, listings, favorites: await messages.withSellerNames(db, favorites) });
+    res.json({
+      user,
+      listings: withStatus(listings, {}).map(l => publicListing(l, req.session.userId)),
+      favorites: await listingsForVisitors(db, favorites, req.session, await dealsFor(db, req.session)),
+    });
   } catch (err) {
     res.status(500).json({ error: 'Could not load profile' });
   }
 });
 
-router.post('/favorites/:id', authenticate, async (req, res) => {
+router.post('/favorites/:id', favoriteLimit, authenticate, async (req, res) => {
   try {
     const db = await getDB();
     const listing = await db.collection('listings').findOne({
@@ -573,7 +754,7 @@ router.post('/favorites/:id', authenticate, async (req, res) => {
   }
 });
 
-router.delete('/favorites/:id', authenticate, async (req, res) => {
+router.delete('/favorites/:id', favoriteLimit, authenticate, async (req, res) => {
   try {
     const listingId = new ObjectId(req.params.id); // throws on a malformed id, before any write
     const db = await getDB();
@@ -615,7 +796,7 @@ router.get('/conversations/unread', authenticate, async (req, res) => {
 });
 
 // Message a listing's seller. Starts the conversation the first time.
-router.post('/listings/:id/messages', authenticate, async (req, res) => {
+router.post('/listings/:id/messages', messageLimit, authenticate, async (req, res) => {
   try {
     const body = messages.readBody(req.body.body);
     if (!body) return res.status(400).json({ error: 'Write a message, up to 1000 characters' });
@@ -630,11 +811,46 @@ router.post('/listings/:id/messages', authenticate, async (req, res) => {
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     const me = String(req.user._id);
     if (listing.sellerId === me) return res.status(400).json({ error: 'This is your own listing' });
+    // A sold listing takes no new conversations; one already open goes on.
+    if (statusOf(listing, await dealsFor(db, req.session)) === 'sold') {
+      const open = await db.collection('conversations')
+        .findOne({ listingId: String(listing._id), buyerId: me, sandbox: req.user.sandbox });
+      if (!open) return res.status(409).json({ error: 'This listing has sold' });
+    }
     const conv = await messages.conversationFor(db, req.user, listing);
     await messages.sendText(db, conv, me, body);
     res.status(201).json(await messages.threadView(db, conv, me));
   } catch (err) {
     res.status(500).json({ error: 'Could not send message' });
+  }
+});
+
+// Make an offer straight from a listing: starts the conversation with the
+// offer in it (or adds it to the one already open), and the seller answers.
+router.post('/listings/:id/offers', offerLimit, authenticate, async (req, res) => {
+  try {
+    const amount = messages.readAmount(req.body.amount);
+    if (amount === null) return res.status(400).json({ error: 'Offer a price above $0' });
+    const db = await getDB();
+    let listing;
+    try {
+      listing = await db.collection('listings').findOne({
+        _id: new ObjectId(req.params.id),
+        ...visibleListings(req.session),
+      });
+    } catch (err) { listing = null; }
+    if (!listing) return res.status(404).json({ error: 'Listing not found' });
+    const me = String(req.user._id);
+    if (listing.sellerId === me) return res.status(400).json({ error: 'This is your own listing' });
+    if (statusOf(listing, await dealsFor(db, req.session)) === 'sold') {
+      return res.status(409).json({ error: 'This listing has sold' });
+    }
+    const conv = await messages.conversationFor(db, req.user, listing);
+    const result = await messages.makeOffer(db, conv, me, amount);
+    if (result.error) return res.status(result.status || 400).json({ error: result.error });
+    res.status(201).json(await messages.threadView(db, conv, me));
+  } catch (err) {
+    res.status(500).json({ error: 'Could not send offer' });
   }
 });
 
@@ -667,13 +883,13 @@ function threadAction(action) {
 
 router.get('/conversations/:id', authenticate, loadConversation, threadAction(() => {}));
 
-router.post('/conversations/:id/messages', authenticate, loadConversation, threadAction(async req => {
+router.post('/conversations/:id/messages', messageLimit, authenticate, loadConversation, threadAction(async req => {
   const body = messages.readBody(req.body.body);
   if (!body) return { error: 'Write a message, up to 1000 characters' };
   await messages.sendText(req.db, req.conv, req.me, body);
 }));
 
-router.post('/conversations/:id/offers', authenticate, loadConversation, threadAction(async req => {
+router.post('/conversations/:id/offers', offerLimit, authenticate, loadConversation, threadAction(async req => {
   const amount = messages.readAmount(req.body.amount);
   if (amount === null) return { error: 'Offer a price above $0' };
   return messages.makeOffer(req.db, req.conv, req.me, amount);

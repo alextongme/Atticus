@@ -1,5 +1,5 @@
 /* ============================
-   BarGain — SPA Application
+   Atticus — SPA Application
    ============================ */
 
 // --- Helpers ---
@@ -33,20 +33,10 @@ function formatPrice(price) {
   return '$' + (Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(price));
 }
 
-// A price written in marker on a round neon sticker. The colour comes from the
-// seed (a listing id), so a listing keeps its sticker everywhere: 0 yellow,
-// 1 pink, 2 green, 3 blue. A number in place of a seed picks the colour.
-function priceSticker(price, seed, cls) {
-  var text = formatPrice(price);
-  var tone = seed;
-  if (typeof seed !== 'number') {
-    // Ids are made in sequence, so hash them: neighbouring cards then get mixed colours.
-    tone = 0;
-    String(seed || '').split('').forEach(function(c) { tone = (tone * 31 + c.charCodeAt(0)) % 9973; });
-    tone %= 4;
-  }
-  var len = text.length > 6 ? 'xl' : text.length > 4 ? 'long' : 'short';
-  return '<span class="sticker' + (cls ? ' ' + cls : '') + '" data-tone="' + tone + '" data-len="' + len + '">' + escapeHtml(text) + '</span>';
+// A price on a white paper tag with a folded corner. The outer span carries the
+// shadow: the clip-path that cuts the corner would cut off a shadow on the face.
+function priceTag(price, cls) {
+  return '<span class="price-tag' + (cls ? ' ' + cls : '') + '"><span class="price-tag-face folded">' + escapeHtml(formatPrice(price)) + '</span></span>';
 }
 
 function prefersReducedMotion() {
@@ -95,12 +85,18 @@ function pressable(marker) {
   });
 }
 
-// A zero-size icon at the point; the pill inside is centred on it with CSS.
+// A map marker as in the hero picture: a paper diamond pin standing on the
+// point, and a white folded tag beside it with the price. The icon is zero-size
+// at the point; CSS puts the pin's tip there.
+function mapTag(inner) {
+  return '<span class="map-tag"><span class="map-pin"></span><span class="map-tag-face folded">' + inner + '</span></span>';
+}
+
 function priceMarker(l) {
   return pressable(L.marker([+l.latitude, +l.longitude], {
     icon: L.divIcon({
       className: 'price-marker',
-      html: '<span class="price-pill">' + escapeHtml(formatPrice(l.price)) + '</span>',
+      html: mapTag(escapeHtml(formatPrice(l.price))),
       iconSize: [0, 0],
     }),
     title: l.title,
@@ -108,10 +104,11 @@ function priceMarker(l) {
   }));
 }
 
-// Two pills whose centres are closer than this (screen pixels) would overlap,
-// so they merge. From GROUP_MAX_ZOOM in, nothing merges: a merged pill's click
-// zooms in at most that far, and pills at the very same spot never come apart.
-var PILL_W = 70;
+// Two tags whose points are closer than this (screen pixels) would overlap,
+// so they merge. A tag reaches about 70px right of its point and 28px up.
+// From GROUP_MAX_ZOOM in, nothing merges: a merged tag's click zooms in at
+// most that far, and tags at the very same spot never come apart.
+var PILL_W = 72;
 var PILL_H = 30;
 var GROUP_MAX_ZOOM = 16;
 
@@ -119,6 +116,9 @@ var GROUP_MAX_ZOOM = 16;
 // few listings nearest them, if any are within this distance. The server
 // finds those (?near on the listing routes).
 var NEAR_METERS = 5000;
+// Anyone but the seller sees a listing's point moved up to this far (the
+// server's SHIFT_MAX_METERS in lib/geo.js).
+var APPROX_METERS = 150;
 var NEAR_COUNT = 6;
 
 // Several listings too close to tell apart at this zoom: one pill with the
@@ -129,8 +129,8 @@ function groupMarker(group, latlng) {
   return pressable(L.marker(latlng, {
     icon: L.divIcon({
       className: 'price-marker',
-      html: '<span class="price-pill">' + escapeHtml(formatPrice(cheapest.price)) +
-        ' <span class="price-pill-more">+' + (group.length - 1) + '</span></span>',
+      html: mapTag(escapeHtml(formatPrice(cheapest.price)) +
+        ' <span class="map-tag-more">+' + (group.length - 1) + '</span>'),
       iconSize: [0, 0],
     }),
     title: group.length + ' listings here, from ' + formatPrice(cheapest.price) + '. Zoom in',
@@ -175,6 +175,14 @@ var CATEGORIES = {
   baby: 'Baby & Child',
   other: 'Other',
 };
+// The same keys as lib/catalog.js on the server.
+var CONDITIONS = {
+  'new': 'New',
+  'like-new': 'Like new',
+  good: 'Good',
+  fair: 'Fair',
+  parts: 'For parts',
+};
 
 // --- Router ---
 function Router() {
@@ -212,7 +220,7 @@ Router.prototype.resolve = function() {
 };
 // The tab title names the page, so a screen reader and the history list can tell pages apart.
 function setTitle(page) {
-  document.title = page ? page + ' — BarGain' : 'BarGain — The Marketplace Around You';
+  document.title = page ? page + ' — Atticus' : 'Atticus — The Marketplace Around You';
 }
 Router.prototype._match = function(pattern, path) {
   var pp = pattern.split('/'), hp = path.split('/');
@@ -225,23 +233,36 @@ Router.prototype._match = function(pattern, path) {
   return params;
 };
 
-// --- Corner Links ---
-var cornerLinksHtml =
-  '<div class="corner-links">' +
-    '<a href="https://alextong.me/?utm_source=github&amp;utm_medium=bio&amp;utm_campaign=evergreen&amp;utm_content=footer" target="_blank" rel="noopener" aria-label="Alex Tong" class="rhino-link">' +
-      '<svg width="28" height="28" viewBox="-20 -117 450 450" aria-hidden="true" focusable="false"><path fill="#EF5B2A" fill-rule="evenodd" d="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"><animate attributeName="d" dur="1.6s" begin="indefinite" calcMode="spline" keyTimes="0;.25;.37;.49;.61;.73;1" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1" values="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"/></path></svg>' +
-    '</a>' +
-    '<a href="https://www.linkedin.com/in/alextongme" target="_blank" rel="noopener" aria-label="LinkedIn">' +
-      '<svg width="28" height="28" viewBox="-2 -2 28 28" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 4.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>' +
-    '</a>' +
-    '<a href="https://github.com/alextongme" target="_blank" rel="noopener" aria-label="GitHub">' +
-      '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>' +
-    '</a>' +
-  '</div>';
+// --- Footer ---
+// On every page. The last three links are the author's: the rhino goes to
+// alextong.me.
+var footerHtml =
+  '<footer class="site-footer"><div class="site-footer-inner">' +
+    '<div class="footer-brand">' +
+      '<a href="#/" class="footer-logo"><img src="/images/atticus-head.svg" alt="" width="36" height="36">Atticus</a>' +
+      '<p class="footer-line">Meet in public. Pay when it is in your hands.</p>' +
+    '</div>' +
+    '<nav class="footer-links" aria-label="Footer">' +
+      '<a href="#/browse">Browse</a>' +
+      '<a href="#/sell">Sell something</a>' +
+      '<a href="#/about">About</a>' +
+    '</nav>' +
+    '<div class="footer-social">' +
+      '<a href="https://alextong.me/?utm_source=github&amp;utm_medium=bio&amp;utm_campaign=evergreen&amp;utm_content=footer" target="_blank" rel="noopener" aria-label="Alex Tong" class="rhino-link">' +
+        '<svg width="28" height="28" viewBox="-20 -117 450 450" aria-hidden="true" focusable="false"><path fill="#EF5B2A" fill-rule="evenodd" d="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"><animate attributeName="d" dur="1.6s" begin="indefinite" calcMode="spline" keyTimes="0;.25;.37;.49;.61;.73;1" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1" values="M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C288.65 181.34 310.73 206.57 328.24 209.46Q332.11 210.5 337.26 206.7C382.39 177.38 406.32 153.77 399.4 117.76Q394.07 102.87 389.29 112.98C384.45 127.21 370.9 139.11 355.38 139.09L344.94 139.4L334.08 121.99V116.2C338.48 105.57 334.4 94.73 321.43 91.34L314.88 90.11L302.21 74.4C303.9 59.49 309.73 42.42 310.35 37.46Q311.34 29.52 301.71 31.69L269 45C229 16 190-1 156 4ZM313.32 117.25A9.5 9.5 0 1 0 294.32 117.25A9.5 9.5 0 1 0 313.32 117.25Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C287.4 181.65 306.54 208.23 323.85 211.91Q327.66 213.11 332.98 209.55C379.34 182.22 404.28 159.68 398.94 123.39Q394.27 108.29 389.05 118.18C383.59 132.18 369.54 143.48 354.03 142.79L343.59 142.64L333.5 124.78V119.05C338.61 108.56 334.96 97.29 321.99 92.98L315.41 91.35L302.87 75.01C304.84 60.14 311.12 43.26 311.85 38.32Q313.01 30.4 302.96 32.22L269 45C229 16 190-1 156 4ZM313.14 118.04A9.5 9.5 0 1 0 294.14 118.04A9.5 9.5 0 1 0 313.14 118.04Z;M156 4C97 13 35 60 9 115Q1 131 20 127C16 153 20 185 26 202Q29 212 35 212H96Q103 212 103 205C103 178 123 156 149 156C175 156 195 178 195 205Q195 212 202 212H264Q270 212 270 206V168C296 179 334 193 352 191Q356 191 360 186C396 146 413 117 397 84Q388 71 386 82C385 97 375 112 360 116L350 119L335 105V99C335 88 329 80 317 82L311 83L298 71C298 56 301 38 301 33Q301 25 294 29L269 45C229 16 190-1 156 4ZM314 112.5A9.5 9.5 0 1 0 295 112.5A9.5 9.5 0 1 0 314 112.5Z"/></path></svg>' +
+      '</a>' +
+      '<a href="https://www.linkedin.com/in/alextongme" target="_blank" rel="noopener" aria-label="LinkedIn">' +
+        '<svg width="28" height="28" viewBox="-2 -2 28 28" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 4.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>' +
+      '</a>' +
+      '<a href="https://github.com/alextongme" target="_blank" rel="noopener" aria-label="GitHub">' +
+        '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>' +
+      '</a>' +
+    '</div>' +
+  '</div></footer>';
 
 // --- Render ---
 function render(html, onMount) {
-  $('#app').innerHTML = html + cornerLinksHtml;
+  $('#app').innerHTML = html + footerHtml;
   // 'instant': the page's smooth scrolling would otherwise slide every new page up from wherever the last one was left
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   refreshUnread();
@@ -288,37 +309,145 @@ function confirmDialog(message, confirmLabel) {
 // What to call a person in a sentence: their first name.
 function firstName(name) { return String(name || '').split(' ')[0]; }
 
+// Log in, then come back to `next` (a path in this app, like /listing/abc).
+function loginPath(next) { return '/login?next=' + encodeURIComponent(next); }
+
+// Where to go after logging in: the page that sent the person, if it is one
+// of ours, else browse.
+function nextPath(query) {
+  var next = query && query.next;
+  return typeof next === 'string' && /^\/(?![\/\\])/.test(next) ? next : '/browse';
+}
+
 function requireAuth(fn) {
   return function() {
     var args = arguments;
-    if (!state.user) { showToast('Please log in first', 'error'); router.navigate('/login'); return; }
+    if (!state.user) {
+      showToast('Please log in first', 'error');
+      router.navigate(loginPath(location.hash.slice(1) || '/'));
+      return;
+    }
     fn.apply(null, args);
   };
 }
 
 // --- Components ---
-function navbar(active) {
+var PIN_ICON = '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+
+// The header and the category bar under it. `cat` marks a category in the bar:
+// a category key, '' for All, or nothing to mark none (any page but browse).
+function navbar(active, cat) {
   var u = state.user;
-  return '<nav class="nav">' +
-    '<a href="#/" class="nav-logo">BarGain</a>' +
+  function link(href, key, html) {
+    return '<li><a href="' + href + '"' + (active === key ? ' class="active" aria-current="page"' : '') + '>' + html + '</a></li>';
+  }
+  return '<header class="nav">' +
+    '<a href="#/" class="nav-logo"><img src="/images/atticus-head.svg" alt="" width="36" height="36">Atticus</a>' +
+    '<form class="nav-search" role="search">' +
+      '<label class="visually-hidden" for="navSearch">Search listings</label>' +
+      '<svg class="nav-search-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
+      '<input class="nav-search-input" id="navSearch" name="q" type="text" placeholder="Search for sale near you">' +
+      // Every sample listing is in New York, so that is the area. It opens the
+      // choice of how far from you to look, which browse and search follow.
+      radiusControl() +
+    '</form>' +
+    '<a href="#/sell" class="btn btn-coral nav-sell folded"' + (active === 'sell' ? ' aria-current="page"' : '') + '>' +
+      '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Sell</a>' +
     '<button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false">' +
       '<span></span><span></span><span></span>' +
     '</button>' +
     '<ul class="nav-links">' +
-      (u ? '<li><a href="#/sell"' + (active === 'sell' ? ' class="active"' : '') + '>Sell</a></li>' : '') +
-      '<li><a href="#/browse"' + (active === 'browse' ? ' class="active"' : '') + '>Browse</a></li>' +
-      (u ? '<li><a href="#/messages"' + (active === 'messages' ? ' class="active"' : '') + '>Messages <span class="nav-badge" id="navUnread" hidden></span></a></li>' : '') +
-      '<li><a href="#/about"' + (active === 'about' ? ' class="active"' : '') + '>About</a></li>' +
-      (u ? '<li><a href="#/profile"' + (active === 'profile' ? ' class="active"' : '') + '>Account</a></li>'
-         : '<li><a href="#/login">Login</a></li>') +
+      (u ? link('#/messages', 'messages', 'Messages <span class="nav-badge" id="navUnread" hidden></span>') +
+           link('#/profile', 'profile', 'Account')
+         : '<li><a href="#/login" class="nav-login">Log in</a></li>') +
     '</ul>' +
-    '<form class="nav-search" role="search">' +
-      '<label class="visually-hidden" for="navSearch">Search listings</label>' +
-      '<svg class="nav-search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>' +
-      '<input class="nav-search-input" id="navSearch" name="q" type="text" placeholder="Search listings...">' +
-    '</form>' +
-  '</nav>';
+  '</header>' + categoryBar(cat);
 }
+
+function categoryBar(cat) {
+  var items = [['', 'All']].concat(Object.keys(CATEGORIES).map(function(k) { return [k, CATEGORIES[k]]; }));
+  return '<nav class="cat-bar" aria-label="Categories"><ul>' + items.map(function(it) {
+    return '<li><a href="#/browse' + (it[0] ? '?cat=' + it[0] : '') + '" data-cat="' + it[0] + '"' +
+      (cat === it[0] ? ' aria-current="page"' : '') + '>' + escapeHtml(it[1]) + '</a></li>';
+  }).join('') + '</ul></nav>';
+}
+
+// --- How far to look ---
+// 1, 3, 5 or 10 miles from the person (New York's centre if their location is
+// unknown), or anywhere. Kept in the browser.
+var METERS_PER_MILE = 1609.344;
+var RADII = [1, 3, 5, 10];
+var RADIUS_KEY = 'atticus-radius';
+
+function readRadius() {
+  try {
+    var r = Number(localStorage.getItem(RADIUS_KEY));
+    return RADII.indexOf(r) >= 0 ? r : 0;
+  } catch (e) { return 0; }
+}
+
+function saveRadius(r) {
+  try {
+    if (r) localStorage.setItem(RADIUS_KEY, String(r));
+    else localStorage.removeItem(RADIUS_KEY);
+  } catch (e) { /* private mode: the choice lasts for this page only */ }
+}
+
+function radiusLabel(r) { return r ? 'Within ' + r + ' mi' : 'New York'; }
+
+function radiusControl() {
+  var current = readRadius();
+  return '<div class="nav-area-wrap">' +
+    '<button type="button" class="nav-area" aria-expanded="false" aria-controls="radiusMenu">' + PIN_ICON +
+      '<span class="visually-hidden">How far to look: </span><span class="nav-area-name">' + radiusLabel(current) + '</span></button>' +
+    '<div class="radius-menu" id="radiusMenu" hidden>' +
+      '<p class="radius-title" id="radiusTitle">How far to look</p>' +
+      '<div class="radius-choices" role="group" aria-labelledby="radiusTitle">' +
+        RADII.concat(0).map(function(r) {
+          return '<button type="button" data-radius="' + r + '" aria-pressed="' + (r === current) + '">' +
+            (r ? r + (r === 1 ? ' mile' : ' miles') : 'Anywhere') + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function setRadiusMenu(open, returnFocus) {
+  var menu = $('#radiusMenu');
+  var button = $('.nav-area');
+  if (!menu || !button) return;
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) (menu.querySelector('[aria-pressed="true"]') || menu.querySelector('button')).focus();
+  else if (returnFocus) button.focus();
+}
+
+// A new distance reloads browse or search where they are; from any other
+// page it opens browse.
+function chooseRadius(r) {
+  saveRadius(r);
+  setRadiusMenu(false);
+  var path = (location.hash.slice(1) || '/').split('?')[0];
+  if (path === '/browse' || path === '/search') router.resolve();
+  else router.navigate('/browse');
+}
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest) return;
+  if (e.target.closest('.nav-area')) { setRadiusMenu($('#radiusMenu').hidden); return; }
+  var pick = e.target.closest('[data-radius]');
+  if (pick) { chooseRadius(Number(pick.dataset.radius)); return; }
+  var menu = $('#radiusMenu');
+  if (menu && !menu.hidden && !e.target.closest('.radius-menu')) setRadiusMenu(false);
+});
+document.addEventListener('keydown', function(e) {
+  var menu = $('#radiusMenu');
+  if (e.key === 'Escape' && menu && !menu.hidden) setRadiusMenu(false, true);
+});
+document.addEventListener('focusout', function(e) {
+  var wrap = e.target.closest && e.target.closest('.nav-area-wrap');
+  if (wrap && !wrap.contains(e.relatedTarget) && $('#radiusMenu') && !$('#radiusMenu').hidden) setRadiusMenu(false);
+});
 
 // The navbar's menu button and search box. Every page draws its own navbar,
 // so the listeners sit on the document; the Content Security Policy allows no
@@ -335,36 +464,135 @@ document.addEventListener('submit', function(e) {
   location.hash = '/search?q=' + encodeURIComponent(form.q.value);
 });
 
+// Atticus, the mascot, sits in every "nothing here yet" state and on not-found.
+function emptyState(text, actionHtml) {
+  return '<div class="empty"><img class="empty-cat" src="/images/atticus-cat.svg" alt="" width="96" height="120">' +
+    '<p>' + text + '</p>' + (actionHtml || '') + '</div>';
+}
+
 var NO_IMAGE_ICON = '<svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
 
 function categoryLabel(key) { return CATEGORIES[key] || key || 'Other'; }
+
+// Where a listing is: its neighbourhood, or its category when it has none
+// (outside New York, or no location).
+function placeLabel(l) { return l.neighborhood || categoryLabel(l.category); }
+
+// A save is kept on the person (favoriteListings). Sample listings never record
+// who saved them, so their favoriteUsers cannot say.
+function isSaved(l) {
+  return !!(state.user && (state.user.favoriteListings || []).indexOf(l._id) >= 0);
+}
+
+// A card is a white sheet with its top-right corner folded. The title's link
+// stretches over the whole sheet (.card-link::after), so the save heart can be
+// a real button beside it rather than a button inside a link.
+// "Pending" once a price is agreed, "Sold" once the buyer has paid or the
+// seller marked it; nothing while it is for sale.
+var STATUS_LABELS = { pending: 'Pending', sold: 'Sold' };
+function statusBadge(l) {
+  var label = STATUS_LABELS[l.status];
+  return label ? '<span class="status-badge is-' + l.status + '">' + label + '</span>' : '';
+}
 
 function listingCard(l) {
   var imgHtml = (l.images && l.images.length)
     ? '<img class="card-image" src="' + escapeHtml(l.images[0]) + '" alt="" loading="lazy">'
     : '<div class="card-no-image">' + NO_IMAGE_ICON + '</div>';
-  var watching = l.favoriteUsers ? l.favoriteUsers.length : 0;
 
-  return '<a href="#/listing/' + l._id + '" class="listing-card" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
-    '<div class="card-photo"><div class="card-media">' + imgHtml + '</div>' + priceSticker(l.price, l._id) + '</div>' +
-    '<div class="card-body">' +
-      '<span class="card-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
-      '<h3 class="card-title">' + escapeHtml(l.title) + '</h3>' +
-      '<p class="card-meta">' + escapeHtml(l.sellerName || l.username) + ' &middot; ' + watching + ' watching</p>' +
+  return '<article class="listing-card paper" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
+    '<div class="card-sheet folded">' +
+      '<div class="card-media">' + imgHtml + statusBadge(l) +
+        (CONDITIONS[l.condition] ? '<span class="card-condition">' + CONDITIONS[l.condition] + '</span>' : '') +
+      '</div>' +
+      '<div class="card-body">' +
+        '<div class="card-top">' +
+          '<span class="card-price">' + escapeHtml(formatPrice(l.price)) + '</span>' +
+          '<button type="button" class="card-save" aria-pressed="' + isSaved(l) + '" aria-label="Save ' + escapeHtml(l.title) + '">' +
+            '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg>' +
+          '</button>' +
+        '</div>' +
+        '<h3 class="card-title"><a href="#/listing/' + l._id + '" class="card-link">' + escapeHtml(l.title) + '</a></h3>' +
+        '<p class="card-meta">' + escapeHtml(placeLabel(l)) + '</p>' +
+      '</div>' +
     '</div>' +
-  '</a>';
+  '</article>';
+}
+
+// The hearts on every card inside `root`. Signed out, a heart sends the person
+// to log in. Signed in, it turns on at once and turns back if the save fails.
+function bindSaveButtons(root) {
+  root.addEventListener('click', async function(e) {
+    var btn = e.target.closest('.card-save');
+    if (!btn || btn.dataset.busy) return;
+    if (!state.user) { showToast('Log in to save listings', 'error'); router.navigate('/login'); return; }
+    var id = btn.closest('.listing-card').dataset.id;
+    var on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.dataset.busy = 'true';
+    try {
+      await (on ? API.addFavorite(id) : API.removeFavorite(id));
+      var favs = (state.user.favoriteListings || []).filter(function(f) { return f !== id; });
+      if (on) favs.push(id);
+      state.user.favoriteListings = favs;
+      showToast(on ? 'Added to favorites' : 'Removed from favorites');
+    } catch (err) {
+      btn.setAttribute('aria-pressed', String(!on));
+      showToast(err.message, 'error');
+    } finally {
+      delete btn.dataset.busy;
+    }
+  });
+}
+
+// --- Distance: how far a listing is from the person, as a walk ---
+var WALK_M_PER_MIN = 80;
+var WALK_MAX_MIN = 30;   // past this, miles
+var NEAR_MAX_MILES = 50; // past this, no distance: someone in another city sees none
+
+function metersBetween(a, b) {
+  var rad = Math.PI / 180;
+  var dLat = (b.lat - a.lat) * rad;
+  var dLng = (b.lng - a.lng) * rad;
+  var h = Math.pow(Math.sin(dLat / 2), 2) +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.pow(Math.sin(dLng / 2), 2);
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+// "6 min walk", "4.2 mi", or '' when too far to be "near".
+function walkText(meters) {
+  var minutes = Math.max(1, Math.round(meters / WALK_M_PER_MIN));
+  if (minutes <= WALK_MAX_MIN) return minutes + ' min walk';
+  var miles = Math.round(meters / 1609.344 * 10) / 10;
+  if (miles > NEAR_MAX_MILES) return '';
+  return (miles < 10 ? miles.toFixed(1) : Math.round(miles)) + ' mi';
+}
+
+// Once the person's location is known, each card's last line leads with the walk.
+function showWalks(root, listings, loc) {
+  listings.forEach(function(l) {
+    if (!hasCoords(l)) return;
+    var walk = walkText(metersBetween(loc, { lat: Number(l.latitude), lng: Number(l.longitude) }));
+    if (!walk) return;
+    // A listing can sit in more than one row (the home page).
+    root.querySelectorAll('[data-id="' + l._id + '"] .card-meta').forEach(function(meta) {
+      meta.textContent = walk + ' \u00b7 ' + placeLabel(l);
+    });
+  });
 }
 
 // --- Loading skeletons: the page's shape, pulsing, while data loads ---
 var LOADING_TEXT = '<span class="visually-hidden">Loading…</span>';
 
 function skeletonCards(n) {
-  var card = '<div class="skeleton-card" aria-hidden="true">' +
+  var card = '<div class="skeleton-card paper" aria-hidden="true"><div class="card-sheet folded">' +
     '<span class="skeleton skeleton-media"></span>' +
-    '<span class="skeleton skeleton-line is-sm"></span>' +
-    '<span class="skeleton skeleton-line is-lg"></span>' +
-    '<span class="skeleton skeleton-line is-price"></span>' +
-  '</div>';
+    '<div class="card-body">' +
+      '<span class="skeleton skeleton-line is-price"></span>' +
+      '<span class="skeleton skeleton-line is-lg"></span>' +
+      '<span class="skeleton skeleton-line is-sm"></span>' +
+    '</div>' +
+  '</div></div>';
   return LOADING_TEXT + new Array(n + 1).join(card);
 }
 
@@ -372,14 +600,14 @@ function skeletonDetail() {
   return LOADING_TEXT +
     '<div class="detail-grid" aria-hidden="true">' +
       '<div class="detail-gallery"><span class="skeleton skeleton-gallery"></span></div>' +
-      '<div class="buy-box">' +
+      '<div class="buy-box-wrap"><div class="buy-box">' +
         '<span class="skeleton skeleton-line is-sm"></span>' +
         '<span class="skeleton skeleton-line is-xl"></span>' +
         '<span class="skeleton skeleton-line is-price"></span>' +
         '<span class="skeleton skeleton-button"></span>' +
         '<span class="skeleton skeleton-line is-lg"></span>' +
         '<span class="skeleton skeleton-line is-md"></span>' +
-      '</div>' +
+      '</div></div>' +
     '</div>';
 }
 
@@ -407,147 +635,216 @@ function priceInput(id, attrs) {
   '</div>';
 }
 
-function categoryOptions(selected) {
-  return '<option value="">Select a category</option>' +
-    Object.keys(CATEGORIES).map(function(key) {
-      return '<option value="' + key + '"' + (selected === key ? ' selected' : '') + '>' + CATEGORIES[key] + '</option>';
+function selectOptions(labels, prompt, selected) {
+  return '<option value="">' + prompt + '</option>' +
+    Object.keys(labels).map(function(key) {
+      return '<option value="' + key + '"' + (selected === key ? ' selected' : '') + '>' + labels[key] + '</option>';
     }).join('');
+}
+function categoryOptions(selected) { return selectOptions(CATEGORIES, 'Select a category', selected); }
+function conditionOptions(selected) { return selectOptions(CONDITIONS, 'Select a condition', selected); }
+
+// Category and condition, side by side on the sell and edit forms.
+function categoryConditionRow(prefix, l) {
+  return '<div class="form-row">' +
+    '<div class="form-group"><label class="form-label" for="' + prefix + 'Category">Category</label>' +
+      '<select class="form-select" id="' + prefix + 'Category" name="category" required>' + categoryOptions(l && l.category) + '</select></div>' +
+    '<div class="form-group"><label class="form-label" for="' + prefix + 'Condition">Condition</label>' +
+      '<select class="form-select" id="' + prefix + 'Condition" name="condition" required>' + conditionOptions(l && l.condition) + '</select></div>' +
+  '</div>';
 }
 
 // =====================
 //       PAGES
 // =====================
 
-// The landing page's picture of the product: a CSS map fragment with price pills
-// and three of the real demo listings floating over it. Decoration only.
-function heroVisual() {
-  function pill(price, left, top, active) {
-    return '<span class="price-pill' + (active ? ' is-active' : '') + '" style="left:' + left + ';top:' + top + '">' + price + '</span>';
-  }
-  function card(mod, src, cat, title, price, tone) {
-    return '<div class="hero-card hero-card--' + mod + '">' +
-      '<img src="' + src + '" alt="" width="400" height="300">' +
-      '<div class="hero-card-body">' +
-        '<span class="hero-card-cat">' + cat + '</span>' +
-        '<p class="hero-card-title">' + title + '</p>' +
-      '</div>' +
-      priceSticker(price, tone, 'sticker-hero') +
-    '</div>';
-  }
-  return '<div class="hero-visual" aria-hidden="true">' +
-    '<div class="hero-map">' +
-      '<span class="hero-map-water"></span>' +
-      '<span class="hero-map-avenue"></span>' +
-      pill('$85', '50%', '12%') +
-      pill('$320', '45%', '33%', true) +
-      pill('$28', '86%', '57%') +
-      pill('$450', '22%', '76%') +
-      pill('$35', '88%', '87%') +
-      '<span class="hero-map-you" style="left:31%;top:62%"></span>' +
-    '</div>' +
-    card('chair', '/images/listings/danish-armchairs-1.jpg', 'Home &amp; garden', 'Mid-Century Danish Modern Armchairs (Set of 2)', 320, 2) +
-    card('plush', '/images/listings/korilakkuma-plush-1.jpg', 'Other', 'Korilakkuma Plush Collectible', 28, 1) +
-    card('laptop', '/images/listings/macbook-1.jpg', 'Electronics', 'MacBook Pro 15&quot; — Like New, Box Included', 450, 0) +
-  '</div>';
+// --- Home ---
+// The marketplace itself, for everyone: the origami map, the newest listings,
+// one listing open to offers, and the cheap ones.
+
+// The location, only if the person already allowed it: the home page never
+// asks (the map pages do).
+function knownLocation() {
+  if (!navigator.permissions || !navigator.geolocation) return Promise.resolve(null);
+  return navigator.permissions.query({ name: 'geolocation' }).then(function(p) {
+    if (p.state !== 'granted') return null;
+    return getLocation().then(function(loc) { return loc.fallback ? null : loc; });
+  }).catch(function() { return null; });
 }
 
-// iOS in Low Power Mode, and some data-saver modes, refuse to autoplay even a
-// muted video. Ask to play anyway; if refused, try again on the visitor's
-// first tap or key press, which counts as permission.
-function startHeroVideo() {
-  var video = $('.hero-video');
-  if (!video) return;
-  video.muted = true;
-  var attempt = video.play();
-  if (!attempt || !attempt.catch) return;
-  attempt.catch(function() {
-    var events = ['touchend', 'pointerup', 'keydown'];
-    function retry() {
-      events.forEach(function(e) { window.removeEventListener(e, retry, true); });
-      if (video.isConnected) video.play().catch(function() {});
-    }
-    events.forEach(function(e) { window.addEventListener(e, retry, { capture: true, passive: true }); });
+function receiptMoney(n) {
+  return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// "Brown Leather Chesterfield Sofa, 4-Seater" -> "Brown Leather Chesterfield Sofa"
+function shortTitle(title) {
+  return String(title).split(/\s*[,(—–]\s*/)[0];
+}
+
+// The banner's listing: the Chesterfield sofa when it is there (the hero
+// picture's $650), else the most watched listing with a photo. Never the
+// person's own.
+function offerListing(listings) {
+  var others = listings.filter(function(l) {
+    return l.images && l.images.length && (!l.status || l.status === 'available') &&
+      !(state.user && l.sellerId === state.user._id);
   });
+  return others.find(function(l) { return /chesterfield/i.test(l.title); }) ||
+    others.slice().sort(function(a, b) {
+      return (b.favoriteUsers || []).length - (a.favoriteUsers || []).length;
+    })[0];
 }
 
-function landingPage() {
-  if (state.user) { router.navigate('/browse'); return; }
+function offerBanner(l) {
+  var suggested = Math.max(1, Math.round(Number(l.price) * 0.885 / 5) * 5);
+  return '<div class="offer-banner-wrap"><div class="offer-banner folded">' +
+    '<img class="offer-banner-photo" src="' + escapeHtml(l.images[0]) + '" alt="" width="300" height="224" loading="lazy">' +
+    '<div class="offer-banner-text">' +
+      '<p class="offer-banner-kicker">Open to offers</p>' +
+      '<h2 id="offerTitle">Make an offer</h2>' +
+      '<a class="offer-banner-title" href="#/listing/' + l._id + '">' + escapeHtml(l.title) + '</a>' +
+      '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(placeLabel(l)) + '</p>' +
+      '<p class="offer-banner-note">The seller is open to less than the asking price. Name your number and they can say yes, pass, or meet you in the middle.</p>' +
+    '</div>' +
+    '<form class="receipt" id="offerForm" data-id="' + l._id + '" novalidate>' +
+      '<div class="receipt-body">' +
+        '<p class="receipt-title">YOUR OFFER</p>' +
+        '<hr class="receipt-rule">' +
+        '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(l.title)) + '</span></p>' +
+        '<p class="receipt-row"><span>ASKING</span><span>' + receiptMoney(l.price) + '</span></p>' +
+        '<p class="receipt-row receipt-pay"><label for="offerAmount">YOU PAY</label>' +
+          '<span class="receipt-input">$<input id="offerAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="' + suggested + '.00"></span></p>' +
+        '<hr class="receipt-rule">' +
+        '<button type="submit" class="receipt-send">SEND OFFER</button>' +
+        '<p class="receipt-foot" data-pickup-for="' + l._id + '">PICK UP IN PERSON</p>' +
+      '</div>' +
+      '<div class="receipt-tear" aria-hidden="true"></div>' +
+    '</form>' +
+  '</div></div>';
+}
+
+// Each home row shows ten; "Under $50" is a price of $49.99 or less.
+var HOME_ROW = 10;
+var UNDER_FIFTY = 49.99;
+
+function homeRow(id, title, seeAll) {
+  return '<section class="home-row" aria-labelledby="' + id + 'Title">' +
+    '<div class="home-row-head"><h2 id="' + id + 'Title">' + title + '</h2>' +
+      '<a href="' + seeAll + '">See all<span class="visually-hidden"> ' + title.toLowerCase() + '</span></a></div>' +
+    '<div class="listings-grid" id="' + id + '" aria-busy="true">' + skeletonCards(5) + '</div>' +
+  '</section>';
+}
+
+function homePage() {
   render(
-    '<div class="page page-full">' +
-      '<div class="hero">' +
-        // NYC street footage, faint behind the hero. Left out under reduced motion,
-        // so those visitors never download it.
-        (prefersReducedMotion() ? '' :
-          '<video class="hero-video" playsinline autoplay muted loop aria-hidden="true">' +
-            '<source src="/videos/nyc.mp4" type="video/mp4">' +
-          '</video>') +
-        '<div class="hero-inner">' +
-        '<div class="hero-content">' +
-          '<div class="hero-badge"><span class="hero-badge-dot"></span> Local marketplace</div>' +
-          '<h1 class="hero-title">Buy &amp; sell<br>around you</h1>' +
-          '<p class="hero-subtitle">The easiest way to find great deals in your neighborhood. Browse listings on a live map, connect with sellers, and score amazing bargains.</p>' +
-          '<div class="hero-ctas">' +
-            '<a href="#/signup" class="btn btn-pink btn-lg">Get Started</a>' +
-            '<a href="#/login" class="btn btn-outline btn-lg">Log In</a>' +
+    '<div class="page">' + navbar('home') +
+      '<div class="home">' +
+        '<section class="home-hero">' +
+          '<div class="home-hero-text">' +
+            '<h1>Unfold your<br>neighborhood.</h1>' +
+            '<p class="home-hero-sub">Buy and sell with people a short walk away.</p>' +
+            '<a class="home-hero-link" href="#/browse">Open the map' +
+              '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>' +
+            (state.user ? '' : '<button type="button" class="demo-btn" id="heroDemo">or look around with a sample account</button>') +
           '</div>' +
-          '<button class="btn demo-btn" id="heroDemo">or try a demo account</button>' +
-        '</div>' +
-        heroVisual() +
-      '</div></div>' +
-      '<section class="how-section">' +
-        '<div class="container">' +
-          '<h2>How BarGain Works</h2>' +
-          '<p class="how-section-sub">Three simple steps to start buying and selling locally</p>' +
-          '<div class="how-steps">' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>' +
-              '</div>' +
-              '<h3>Browse</h3>' +
-              '<p>Explore items listed by sellers near you, all plotted on a live interactive map.</p>' +
-            '</div>' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
-              '</div>' +
-              '<h3>Connect</h3>' +
-              '<p>View details and contact sellers directly. Save your favorites to come back later.</p>' +
-            '</div>' +
-            '<div class="how-step">' +
-              '<div class="how-step-icon">' +
-                '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' +
-              '</div>' +
-              '<h3>BarGain</h3>' +
-              '<p>Negotiate and close deals with people in your area. No fees, no middleman.</p>' +
-            '</div>' +
-          '</div>' +
-          '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-outline btn-lg">Browse listings</a></p>' +
-        '</div>' +
-      '</section>' +
+          // TODO(graphics): a more realistic hero from an image model; see "Graphics to do" in docs/plan/README.md.
+          '<img class="home-hero-art" src="/images/hero-map.webp" width="1440" height="560" fetchpriority="high" ' +
+            'alt="A folded paper map of the neighborhood with origami houses, a paper plane, price tags of $70, $110, $650 and $180, and Atticus, a black paper cat, sitting on it">' +
+        '</section>' +
+        homeRow('justListed', 'Just listed near you', '#/browse') +
+        '<div id="offerSlot"></div>' +
+        homeRow('underFifty', 'Under $50', '#/browse?max=' + UNDER_FIFTY + '&sort=price-asc') +
+      '</div>' +
     '</div>',
-    function() {
-      startHeroVideo();
-      var btn = $('#heroDemo');
-      if (btn) {
-        btn.addEventListener('click', async function() {
-          this.textContent = 'Logging in...'; this.disabled = true;
+    async function() {
+      var demo = $('#heroDemo');
+      if (demo) {
+        demo.addEventListener('click', async function() {
+          this.textContent = 'Signing in...'; this.disabled = true;
           try {
             state.user = await API.demo();
             showToast('Welcome, ' + firstName(state.user.name || state.user.username) + '!');
-            router.navigate('/browse');
-          } catch (err) { showToast(err.message, 'error'); this.textContent = 'or try a demo account'; this.disabled = false; }
+            homePage();
+          } catch (err) { showToast(err.message, 'error'); this.textContent = 'or look around with a sample account'; this.disabled = false; }
         });
+      }
+
+      var latest, under;
+      try {
+        var found = await Promise.all([
+          API.searchListings({ sort: 'newest' }),
+          API.searchListings({ max: UNDER_FIFTY, sort: 'price-asc' }),
+        ]);
+        latest = found[0].listings; under = found[1].listings;
+      } catch (err) {
+        $('#justListed').innerHTML = '<div class="empty"><p>Could not load listings.</p></div>';
+        $('#justListed').removeAttribute('aria-busy');
+        $('#underFifty').closest('.home-row').remove();
+        return;
+      }
+
+      var newest = latest.slice(0, HOME_ROW);
+      var cheap = under.slice(0, HOME_ROW);
+      var listings = newest.concat(cheap);
+
+      function fill(id, items, emptyText) {
+        var grid = $('#' + id);
+        grid.removeAttribute('aria-busy');
+        if (!items.length) { grid.innerHTML = emptyState(emptyText); return; }
+        grid.innerHTML = items.map(listingCard).join('');
+        bindSaveButtons(grid);
+      }
+      fill('justListed', newest, 'No listings yet. Be the first to sell something!');
+      if (cheap.length) fill('underFifty', cheap);
+      else $('#underFifty').closest('.home-row').remove();
+
+      var featured = offerListing(latest);
+      if (featured) {
+        $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
+        // Signed in, the offer goes straight to the seller and opens the
+        // conversation. Signed out, it waits on the listing page, filled in,
+        // for after logging in.
+        $('#offerForm').addEventListener('submit', async function(e) {
+          e.preventDefault();
+          var amount = priceParam(this.amount.value.replace(/[$,\s]/g, ''));
+          var listingPath = '/listing/' + this.dataset.id + (amount ? '?offer=' + encodeURIComponent(amount) : '');
+          if (!state.user) { router.navigate(loginPath(listingPath)); return; }
+          if (!amount) { router.navigate(listingPath); return; }
+          var btn = this.querySelector('[type="submit"]');
+          btn.disabled = true; btn.textContent = 'SENDING...';
+          try {
+            var thread = await API.offerOnListing(this.dataset.id, amount);
+            router.navigate('/messages/' + thread._id);
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.disabled = false; btn.textContent = 'SEND OFFER';
+          }
+        });
+      }
+
+      var loc = await knownLocation();
+      if (!loc || !$('.home')) return;
+      showWalks($('.home'), listings, loc);
+      if (featured && hasCoords(featured)) {
+        var walk = walkText(metersBetween(loc, { lat: Number(featured.latitude), lng: Number(featured.longitude) }));
+        if (walk) {
+          $('[data-walk-for]').textContent = walk + ' \u00b7 ' + placeLabel(featured);
+          $('[data-pickup-for]').textContent = 'PICK UP: ' + walk.toUpperCase();
+        }
       }
     }
   );
 }
 
-function loginPage() {
+function loginPage(params, query) {
+  var next = nextPath(query);
+  var carry = query && query.next ? '?next=' + encodeURIComponent(next) : '';
   render(
     '<div class="page auth-page">' +
-      '<div class="auth-card">' +
+      '<div class="auth-sheet paper"><div class="auth-card folded">' +
+        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
         '<h1>Welcome back</h1>' +
-        '<p class="subtitle">Log in to your BarGain account</p>' +
+        '<p class="subtitle">Log in to your Atticus account</p>' +
         '<div class="auth-error" id="authError"></div>' +
         '<form id="loginForm">' +
           '<div class="form-group">' +
@@ -558,11 +855,11 @@ function loginPage() {
             '<label class="form-label" for="loginPassword">Password</label>' +
             '<input class="form-input" id="loginPassword" name="password" type="password" placeholder="Enter your password" required>' +
           '</div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Log In</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Log In</button>' +
         '</form>' +
         '<button class="btn btn-outline btn-sm" id="loginDemo" style="width:100%;margin-top:0.75rem">Try Demo Account</button>' +
-        '<p class="auth-footer">Don\'t have an account? <a href="#/signup">Sign up</a></p>' +
-      '</div>' +
+        '<p class="auth-footer">Don\'t have an account? <a href="#/signup' + carry + '">Sign up</a></p>' +
+      '</div></div>' +
     '</div>',
     function() {
       $('#loginDemo').addEventListener('click', async function() {
@@ -570,7 +867,7 @@ function loginPage() {
         try {
           state.user = await API.demo();
           showToast('Welcome, ' + firstName(state.user.name || state.user.username) + '!');
-          router.navigate('/browse');
+          router.navigate(next);
         } catch (err) { showToast(err.message, 'error'); this.textContent = 'Try Demo Account'; this.disabled = false; }
       });
       $('#loginForm').addEventListener('submit', async function(e) {
@@ -580,7 +877,7 @@ function loginPage() {
         try {
           state.user = await API.login(this.username.value, this.password.value);
           showToast('Welcome back, ' + state.user.username + '!');
-          router.navigate('/browse');
+          router.navigate(next);
         } catch (err) {
           var el = $('#authError'); el.textContent = err.message; el.classList.add('show');
           btn.textContent = 'Log In'; btn.disabled = false;
@@ -590,12 +887,14 @@ function loginPage() {
   );
 }
 
-function signupPage() {
+function signupPage(params, query) {
+  var carry = query && query.next ? '?next=' + encodeURIComponent(nextPath(query)) : '';
   render(
     '<div class="page auth-page">' +
-      '<div class="auth-card">' +
+      '<div class="auth-sheet paper"><div class="auth-card folded">' +
+        '<img class="auth-cat" src="/images/atticus-head.svg" alt="" width="52" height="52">' +
         '<h1>Create your account</h1>' +
-        '<p class="subtitle">Join BarGain and start buying & selling for free</p>' +
+        '<p class="subtitle">Join Atticus to buy and sell near you. It is free.</p>' +
         '<div class="auth-error" id="authError"></div>' +
         '<form id="signupForm">' +
           '<div class="form-group"><label class="form-label" for="signupFullname">Full Name</label>' +
@@ -608,10 +907,10 @@ function signupPage() {
             '<input class="form-input" id="signupTel" name="tel" type="tel" placeholder="Your phone number" maxlength="30"></div>' +
           '<div class="form-group"><label class="form-label" for="signupPassword">Password</label>' +
             '<input class="form-input" id="signupPassword" name="password" type="password" placeholder="At least 8 characters" required minlength="8" maxlength="72"></div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Create Account</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Create Account</button>' +
         '</form>' +
-        '<p class="auth-footer">Already have an account? <a href="#/login">Log in</a></p>' +
-      '</div>' +
+        '<p class="auth-footer">Already have an account? <a href="#/login' + carry + '">Log in</a></p>' +
+      '</div></div>' +
     '</div>',
     function() {
       $('#signupForm').addEventListener('submit', async function(e) {
@@ -624,7 +923,7 @@ function signupPage() {
             email: this.email.value, tel: this.tel.value, password: this.password.value,
           });
           showToast('Account created! Please log in.');
-          router.navigate('/login');
+          router.navigate('/login' + carry);
         } catch (err) {
           var el = $('#authError'); el.textContent = err.message; el.classList.add('show');
           btn.textContent = 'Create Account'; btn.disabled = false;
@@ -634,67 +933,155 @@ function signupPage() {
   );
 }
 
+// --- Filters (browse and search) ---
+var SORT_LABELS = {
+  newest: 'Newest',
+  nearest: 'Nearest',
+  'price-asc': 'Price: low to high',
+  'price-desc': 'Price: high to low',
+};
+
+function priceParam(value) {
+  var n = Number(value);
+  return value !== undefined && value !== null && String(value).trim() !== '' && isFinite(n) && n >= 0 ? String(n) : '';
+}
+
+// The filters in the address (?cat=home&max=50&sort=price-asc), checked.
+function readFilters(query) {
+  var f = {
+    cat: CATEGORIES[query.cat] ? query.cat : '',
+    condition: CONDITIONS[query.condition] ? query.condition : '',
+    min: priceParam(query.min),
+    max: priceParam(query.max),
+    sort: SORT_LABELS[query.sort] ? query.sort : 'newest',
+  };
+  if (f.min && f.max && Number(f.min) > Number(f.max)) f.max = '';
+  return f;
+}
+
+function filtersSet(f) { return !!(f.cat || f.condition || f.min || f.max); }
+
+// The address for a results page: the search word, then the filters. Newest
+// is the default sort, so it stays out of the address.
+function resultsHash(path, f, q) {
+  var sp = new URLSearchParams();
+  if (q !== undefined) sp.set('q', q);
+  ['cat', 'min', 'max', 'condition', 'sort'].forEach(function(k) {
+    if (f[k] && !(k === 'sort' && f[k] === 'newest')) sp.set(k, f[k]);
+  });
+  var tail = sp.toString();
+  return '#' + path + (tail ? '?' + tail : '');
+}
+
+// Price from and to, condition and sort; search adds the category, which on
+// browse is the category bar.
+function filtersHtml(f, withCategory) {
+  return '<form class="filters" id="filters" aria-label="Filter and sort">' +
+    (withCategory
+      ? '<label class="filter"><span class="filter-label">Category</span>' +
+          '<select class="form-select" name="cat">' + selectOptions(CATEGORIES, 'All', f.cat) + '</select></label>'
+      : '') +
+    '<fieldset class="filter filter-price"><legend class="filter-label">Price</legend>' +
+      '<input class="form-input" name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="From" aria-label="Lowest price" value="' + escapeHtml(f.min) + '">' +
+      '<span aria-hidden="true">to</span>' +
+      '<input class="form-input" name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="To" aria-label="Highest price" value="' + escapeHtml(f.max) + '">' +
+    '</fieldset>' +
+    '<label class="filter"><span class="filter-label">Condition</span>' +
+      '<select class="form-select" name="condition">' + selectOptions(CONDITIONS, 'Any', f.condition) + '</select></label>' +
+    '<label class="filter"><span class="filter-label">Sort</span>' +
+      '<select class="form-select" name="sort">' +
+        Object.keys(SORT_LABELS).map(function(k) {
+          return '<option value="' + k + '"' + (f.sort === k ? ' selected' : '') + '>' + SORT_LABELS[k] + '</option>';
+        }).join('') +
+      '</select></label>' +
+    '<button type="submit" class="visually-hidden">Apply</button>' +
+  '</form>';
+}
+
 // Browse and search share one layout: cards in a column, the map beside them
 // (stacked above them on narrow screens), pills on the map tied to the cards.
-// opts: active, loadingTitle, load(near), title(count, categoryLabel), emptyHtml, errorText
-// load() gets every result; load(near) the ones nearest a point, from the server.
+// The server filters, sorts and pages; "Load more" adds the next page of cards
+// and their pills.
+// opts: active, path ('/browse' or '/search'), q (search only), query (the
+// address's filters), navCat (browse only: the category bar is the filter),
+// loadingTitle, title(total, categoryLabel), emptyHtml, errorText
 function resultsPage(opts) {
+  var f = readFilters(opts.query || {});
+  var onBrowse = opts.navCat !== undefined;
   render(
-    '<div class="page">' + navbar(opts.active) +
+    '<div class="page">' + navbar(opts.active, onBrowse ? f.cat : undefined) +
       '<div class="results-layout">' +
         '<section class="results-list" aria-labelledby="resultsTitle">' +
-          '<h1 id="resultsTitle" class="results-title">' + opts.loadingTitle + '</h1>' +
-          '<div id="chips" class="chips" role="group" aria-label="Filter by category"></div>' +
+          '<h1 id="resultsTitle" class="results-title" aria-live="polite">' + opts.loadingTitle + '</h1>' +
+          filtersHtml(f, !onBrowse) +
           '<div id="grid" class="listings-grid" aria-busy="true">' + skeletonCards(6) + '</div>' +
+          '<div id="more" class="load-more"></div>' +
         '</section>' +
         '<div class="results-map"><div id="map" class="map-container"></div></div>' +
       '</div>' +
     '</div>',
-    async function() {
-      var listings;
-      try { listings = await opts.load(); }
-      catch (err) {
-        $('#grid').innerHTML = '<div class="empty"><p>' + opts.errorText + '</p></div>';
-        $('#grid').removeAttribute('aria-busy');
-        return;
-      }
-
+    function() {
       var grid = $('#grid');
       var title = $('#resultsTitle');
-      title.textContent = opts.title(listings.length);
-      grid.innerHTML = listings.length ? listings.map(listingCard).join('') : opts.emptyHtml;
-      grid.removeAttribute('aria-busy');
+      var more = $('#more');
+      var form = $('#filters');
 
-      // Map: one price pill per listing, fitted to wherever the listings are.
+      // Map: one price pill per listing loaded, fitted to wherever they are.
       // Pills that would land on top of each other merge into one ("$85 +3"),
       // worked out again on every zoom; clicking a merged pill zooms in on it.
       var map = baseMap('map', { scrollWheelZoom: true });
       var markers = {};
       var byId = {};
-      var shown = {};   // listings the category filter lets through
       var groupOf = {}; // listing id -> the merged pill it is inside, if any
-      var activeId = null; // the listing whose pill was clicked, kept pink through regroups
+      var activeId = null; // the listing whose pill was clicked, kept coral through regroups
       var groups = L.layerGroup().addTo(map);
-      listings.forEach(function(l) {
-        if (!hasCoords(l)) return;
-        byId[l._id] = l;
-        shown[l._id] = true;
-        markers[l._id] = priceMarker(l).on('click', function() { markCard(l._id); });
-      });
-      var shownIds = function() {
-        return Object.keys(markers).filter(function(id) { return shown[id]; });
-      };
-      var shownMarkers = function() {
-        return shownIds().map(function(id) { return markers[id]; });
-      };
+
+      var loaded = [];   // the cards on the page, in order
+      var total = 0;     // how many match in all
+      var page = 1;
+      var loc = null;    // the person's location, once known
+      var request = 0;   // the newest load; an older answer that comes late is dropped
+      var radius = readRadius(); // miles, or 0 for anywhere
+      var radiusCircle = null;
+      var locating = getLocation();
+
+      // Any move the person makes (a drag, a zoom, a pill) stops the location
+      // fix from moving the map; the page's own fits don't count.
+      var moved = false;
+      var fitting = false;
+      map.on('movestart', function() { if (!fitting) moved = true; });
+      function fit(run) { fitting = true; try { run(); } finally { fitting = false; } }
+
+      function searchParams(extra) {
+        var p = { q: opts.q, category: f.cat, condition: f.condition, min: f.min, max: f.max, sort: f.sort, page: page };
+        if (f.sort === 'nearest' || radius) {
+          p.near = { lat: loc.lat, lng: loc.lng, within: radius ? Math.round(radius * METERS_PER_MILE) : undefined };
+        }
+        for (var k in extra) p[k] = extra[k];
+        return p;
+      }
+
+      function addMarkers(list) {
+        list.forEach(function(l) {
+          if (!hasCoords(l) || markers[l._id]) return;
+          byId[l._id] = l;
+          markers[l._id] = priceMarker(l).on('click', function() { markCard(l._id); });
+        });
+      }
+
+      function resetMarkers(list) {
+        Object.keys(markers).forEach(function(id) { map.removeLayer(markers[id]); });
+        groups.clearLayers();
+        markers = {}; byId = {}; groupOf = {}; activeId = null;
+        addMarkers(list);
+      }
 
       function regroup() {
         // A merged pill opened from the keyboard is about to be removed: hand focus to the map.
         var hadFocus = map.getContainer().contains(document.activeElement);
         groups.clearLayers();
         groupOf = {};
-        Object.keys(markers).forEach(function(id) { if (!shown[id]) map.removeLayer(markers[id]); });
-        var ids = shownIds();
+        var ids = Object.keys(markers);
         var points = {};
         ids.forEach(function(id) { points[id] = map.latLngToLayerPoint(markers[id].getLatLng()); });
         var merge = map.getZoom() < GROUP_MAX_ZOOM;
@@ -722,6 +1109,7 @@ function resultsPage(opts) {
         if (active) active.classList.add('is-active');
         if (hadFocus && !map.getContainer().contains(document.activeElement)) map.getContainer().focus();
       }
+      map.on('zoomend', regroup);
 
       // Zoom in on a merged pill: as far as it takes for its pills to come apart,
       // but never so far that some of them leave the map. A group spread wide
@@ -741,39 +1129,159 @@ function resultsPage(opts) {
         map.fitBounds(L.latLngBounds(latlngs), { padding: [60, 60], maxZoom: zoom });
       }
 
-      fitToMarkers(map, shownMarkers());
-      regroup();
-      map.on('zoomend', regroup);
+      function showTitle() {
+        title.textContent = opts.title(total, f.cat ? categoryLabel(f.cat) : '') +
+          (radius ? ' within ' + radius + (radius === 1 ? ' mile' : ' miles') : '');
+      }
 
-      // Any move from here on is the person's (a drag, a zoom, a pill or a
-      // category), and the location fix must not undo it.
-      var moved = false;
-      map.on('movestart', function() { moved = true; });
-
-      // Location never blocks the first paint. When it does arrive, show it,
-      // and zoom in on the listings nearest it. Someone far from every listing
-      // keeps the full view rather than an empty map.
-      getLocation().then(function(loc) {
-        if (loc.fallback || currentMap !== map) return;
-        L.circleMarker([loc.lat, loc.lng], {
-          radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
+      // The distance being searched, drawn on the map round its centre.
+      function showRadius() {
+        if (!radius || !loc || radiusCircle) return;
+        radiusCircle = L.circle([loc.lat, loc.lng], {
+          radius: radius * METERS_PER_MILE, color: '#1A2748', weight: 1.5, dashArray: '6 6',
+          fill: true, fillColor: '#1A2748', fillOpacity: 0.04, interactive: false,
         }).addTo(map);
-        if (!shownIds().length) { map.setView([loc.lat, loc.lng], 12); return; }
-        if (moved) return;
-        return opts.load({ lat: loc.lat, lng: loc.lng, within: NEAR_METERS, limit: NEAR_COUNT }).then(function(nearest) {
-          if (moved || currentMap !== map) return;
-          var near = nearest
-            .filter(function(l) { return markers[l._id] && shown[l._id]; })
-            .map(function(l) { return markers[l._id].getLatLng(); });
-          if (!near.length) return;
-          var split = window.matchMedia('(min-width: 1024px)').matches;
-          map.fitBounds(L.latLngBounds([L.latLng(loc.lat, loc.lng)].concat(near)), {
-            paddingTopLeft: [40, 40], paddingBottomRight: [40, split ? 88 : 24], maxZoom: 15,
-          });
+      }
+
+      function showMore() {
+        more.innerHTML = loaded.length < total
+          ? '<p class="load-more-count">Showing ' + loaded.length + ' of ' + total + '</p>' +
+            '<button type="button" class="btn btn-outline" id="loadMore">Load more</button>'
+          : '';
+      }
+
+      function walks(list) { if (loc && !loc.fallback) showWalks(grid, list, loc); }
+
+      // The first page for the filters as they stand. Replaces the cards and pills.
+      async function load() {
+        var mine = ++request;
+        page = 1;
+        grid.setAttribute('aria-busy', 'true');
+        grid.innerHTML = skeletonCards(6);
+        more.innerHTML = '';
+        var res;
+        try {
+          if ((f.sort === 'nearest' || radius) && !loc) loc = await locating;
+          res = await API.searchListings(searchParams());
+        } catch (err) {
+          if (mine !== request) return;
+          grid.innerHTML = '<div class="empty"><p>' + opts.errorText + '</p></div>';
+          grid.removeAttribute('aria-busy');
+          return;
+        }
+        if (mine !== request || currentMap !== map) return;
+        loaded = res.listings;
+        total = res.total;
+        var clearButton = filtersSet(f) ? '<button type="button" class="btn btn-outline" id="clearFilters">Clear filters</button>' : '';
+        grid.innerHTML = loaded.length
+          ? loaded.map(listingCard).join('')
+          : radius
+            ? emptyState('Nothing ' + (filtersSet(f) ? 'that matches these filters ' : '') + 'within ' + radius +
+                (radius === 1 ? ' mile' : ' miles') + '.', '<button type="button" class="btn btn-coral" id="widenRadius">Look anywhere</button>' + clearButton)
+            : filtersSet(f)
+              ? emptyState('Nothing here matches these filters.', clearButton)
+              : opts.emptyHtml;
+        grid.removeAttribute('aria-busy');
+        resetMarkers(loaded);
+        fit(function() {
+          if (radius && loc) {
+            var area = L.latLng(loc.lat, loc.lng).toBounds(2 * radius * METERS_PER_MILE);
+            map.fitBounds(area, { padding: [24, 24], animate: false });
+          } else {
+            fitToMarkers(map, Object.keys(markers).map(function(id) { return markers[id]; }));
+          }
         });
-      }).catch(function() {
-        // No nearby list: the map keeps the full view.
+        showRadius();
+        regroup();
+        showTitle();
+        showMore();
+        walks(loaded);
+      }
+
+      // The next page, added under the cards already there.
+      async function loadMore() {
+        var mine = request;
+        var btn = $('#loadMore');
+        btn.disabled = true; btn.textContent = 'Loading...';
+        var res;
+        try { res = await API.searchListings(searchParams({ page: page + 1 })); }
+        catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false; btn.textContent = 'Load more';
+          return;
+        }
+        if (mine !== request || currentMap !== map) return;
+        page++;
+        total = res.total;
+        // A listing posted meanwhile shifts the pages by one: skip any repeat.
+        var seen = {};
+        loaded.forEach(function(l) { seen[l._id] = true; });
+        var fresh = res.listings.filter(function(l) { return !seen[l._id]; });
+        loaded = loaded.concat(fresh);
+        grid.insertAdjacentHTML('beforeend', fresh.map(listingCard).join(''));
+        addMarkers(fresh);
+        regroup();
+        showTitle();
+        showMore();
+        walks(fresh);
+        var first = fresh[0] && grid.querySelector('[data-id="' + fresh[0]._id + '"] .card-link');
+        if (first) first.focus();
+      }
+
+      // A change to any filter: the address follows (so a reload or a shared
+      // link keeps it), then the first page loads again.
+      function apply() {
+        history.replaceState(null, '', resultsHash(opts.path, f, opts.q));
+        load();
+      }
+
+      function readForm() {
+        if (form.cat) f.cat = form.cat.value;
+        f.condition = form.condition.value;
+        f.sort = form.sort.value;
+        f.min = priceParam(form.min.value);
+        f.max = priceParam(form.max.value);
+        if (f.min && f.max && Number(f.min) > Number(f.max)) {
+          var low = f.max; f.max = f.min; f.min = low;
+          form.min.value = f.min; form.max.value = f.max;
+        }
+      }
+
+      function markBar() {
+        $$('.cat-bar a').forEach(function(link) {
+          if (onBrowse && link.dataset.cat === f.cat) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        });
+      }
+
+      form.addEventListener('change', function() { readForm(); apply(); });
+      form.addEventListener('submit', function(e) { e.preventDefault(); readForm(); apply(); });
+
+      grid.addEventListener('click', function(e) {
+        if (e.target.closest('#widenRadius')) { chooseRadius(0); return; }
+        if (!e.target.closest('#clearFilters')) return;
+        f.cat = ''; f.condition = ''; f.min = ''; f.max = '';
+        form.reset();
+        if (form.cat) form.cat.value = '';
+        form.condition.value = ''; form.min.value = ''; form.max.value = '';
+        form.sort.value = f.sort;
+        markBar();
+        apply();
       });
+      more.addEventListener('click', function(e) { if (e.target.closest('#loadMore')) loadMore(); });
+
+      // Browse: the category bar is the filter. A click filters in place and
+      // keeps the map. A click meant for a new tab goes through.
+      if (onBrowse) {
+        $('.cat-bar').addEventListener('click', function(e) {
+          var a = e.target.closest('a[data-cat]');
+          if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          f.cat = a.dataset.cat;
+          markBar();
+          apply();
+        });
+      }
 
       // A listing's pill is its own, or the merged pill it is inside.
       function pillMarker(id) { return groupOf[id] || markers[id]; }
@@ -796,46 +1304,54 @@ function resultsPage(opts) {
         var pill = pillFor(id);
         if (pill) pill.classList.add('is-active');
         card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
-        card.focus({ preventScroll: true });
+        card.querySelector('.card-link').focus({ preventScroll: true });
       }
 
-      $$('.listing-card').forEach(function(card) {
-        var id = card.dataset.id;
-        card.addEventListener('mouseenter', function() { setHover(id, true); });
-        card.addEventListener('mouseleave', function() { setHover(id, false); });
-        card.addEventListener('focus', function() { setHover(id, true); });
-        card.addEventListener('blur', function() { setHover(id, false); });
-      });
+      // Hovering or focusing a card lights its pill. Delegated, so cards added
+      // by "Load more" work too; focus moves between a card's link and heart.
+      function cardHover(e, on) {
+        var card = e.target.closest('.listing-card');
+        if (card && !card.contains(e.relatedTarget)) setHover(card.dataset.id, on);
+      }
+      grid.addEventListener('mouseover', function(e) { cardHover(e, true); });
+      grid.addEventListener('mouseout', function(e) { cardHover(e, false); });
+      grid.addEventListener('focusin', function(e) { cardHover(e, true); });
+      grid.addEventListener('focusout', function(e) { cardHover(e, false); });
+      bindSaveButtons(grid);
 
-      // Category chips, from the categories these listings actually have.
-      var present = {};
-      listings.forEach(function(l) { present[l.category] = true; });
-      var cats = Object.keys(CATEGORIES).filter(function(k) { return present[k]; })
-        .concat(Object.keys(present).filter(function(k) { return !CATEGORIES[k]; }));
-      if (cats.length < 2) return;
+      load();
 
-      var chips = $('#chips');
-      chips.innerHTML = '<button type="button" class="chip" data-cat="" aria-pressed="true">All</button>' +
-        cats.map(function(k) {
-          return '<button type="button" class="chip" data-cat="' + escapeHtml(k) + '" aria-pressed="false">' + escapeHtml(categoryLabel(k)) + '</button>';
-        }).join('');
-
-      chips.addEventListener('click', function(e) {
-        var chip = e.target.closest('.chip');
-        if (!chip) return;
-        var cat = chip.dataset.cat;
-        chips.querySelectorAll('.chip').forEach(function(c) { c.setAttribute('aria-pressed', String(c === chip)); });
-        var count = 0;
-        listings.forEach(function(l) {
-          var show = !cat || l.category === cat;
-          var card = grid.querySelector('[data-id="' + l._id + '"]');
-          if (card) card.hidden = !show;
-          if (show) count++;
-          if (markers[l._id]) shown[l._id] = show;
+      // Location never blocks the first paint (unless sorting by nearest).
+      // When it arrives, show it and walk times, and zoom in on the listings
+      // nearest it. Someone far from every listing keeps the full view.
+      locating.then(function(where) {
+        if (currentMap !== map) return;
+        if (!loc) loc = where;
+        if (where.fallback) return;
+        walks(loaded);
+        L.circleMarker([where.lat, where.lng], {
+          radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
+        }).addTo(map);
+        // With a distance set, the map already shows its circle round them.
+        if (moved || radius) return;
+        if (!Object.keys(markers).length) { fit(function() { map.setView([where.lat, where.lng], 12); }); return; }
+        return API.searchListings(searchParams({
+          near: { lat: where.lat, lng: where.lng, within: NEAR_METERS }, sort: 'nearest', page: 1,
+        })).then(function(res) {
+          if (moved || currentMap !== map) return;
+          var near = res.listings.slice(0, NEAR_COUNT)
+            .filter(function(l) { return markers[l._id]; })
+            .map(function(l) { return markers[l._id].getLatLng(); });
+          if (!near.length) return;
+          var split = window.matchMedia('(min-width: 1024px)').matches;
+          fit(function() {
+            map.fitBounds(L.latLngBounds([L.latLng(where.lat, where.lng)].concat(near)), {
+              paddingTopLeft: [40, 40], paddingBottomRight: [40, split ? 88 : 24], maxZoom: 15,
+            });
+          });
         });
-        title.textContent = opts.title(count, cat ? categoryLabel(cat) : '');
-        fitToMarkers(map, shownMarkers());
-        regroup();
+      }).catch(function() {
+        // No nearby list: the map keeps the full view.
       });
     }
   );
@@ -843,13 +1359,17 @@ function resultsPage(opts) {
 
 function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
-function browsePage() {
+function browsePage(params, query) {
+  // An unknown category in the address shows everything.
+  var cat = query && CATEGORIES[query.cat] ? query.cat : '';
   resultsPage({
     active: 'browse',
+    path: '/browse',
+    query: query || {},
+    navCat: cat,
     loadingTitle: 'Listings',
-    load: function(near) { return API.getListings(near); },
     title: function(n, cat) { return plural(n, 'listing') + (cat ? ' in ' + cat : ''); },
-    emptyHtml: '<div class="empty"><div class="empty-icon">' + NO_IMAGE_ICON + '</div><p>No listings yet. Be the first to sell something!</p></div>',
+    emptyHtml: emptyState('No listings yet. Be the first to sell something!', '<a href="#/sell" class="btn btn-coral">Sell something</a>'),
     errorText: 'Could not load listings.',
   });
 }
@@ -858,10 +1378,12 @@ function searchPage(params, query) {
   var q = query.q || '';
   resultsPage({
     active: 'browse',
+    path: '/search',
+    q: q,
+    query: query,
     loadingTitle: 'Results for “' + escapeHtml(q) + '”',
-    load: function(near) { return API.searchListings(q, near); },
     title: function(n, cat) { return plural(n, 'result') + ' for “' + q + '”' + (cat ? ' in ' + cat : ''); },
-    emptyHtml: '<div class="empty"><div class="empty-icon"><svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div><p>No results for “' + escapeHtml(q) + '”</p></div>',
+    emptyHtml: emptyState('No results for “' + escapeHtml(q) + '”. Try another word, or browse everything.', '<a href="#/browse" class="btn btn-outline">Browse listings</a>'),
     errorText: 'Search failed. Please try again.',
   });
 }
@@ -895,7 +1417,8 @@ function photoCreditHtml(c) {
     (c.changes ? ' · ' + escapeHtml(c.changes) : '');
 }
 
-function listingDetailPage(params) {
+function listingDetailPage(params, query) {
+  var preset = priceParam(query && query.offer);
   render(
     '<div class="page">' + navbar() +
       '<section class="detail-page"><div class="container" id="detail" aria-busy="true">' + skeletonDetail() + '</div></section>' +
@@ -908,39 +1431,66 @@ function listingDetailPage(params) {
         var located = hasCoords(l);
         var sellerName = l.sellerName || l.username;
         var mine = state.user && state.user._id === l.sellerId;
-        var contact = !state.user
-          ? '<a href="#/login" class="btn btn-pink btn-block">Log in to message or save</a>'
-          : mine
-            ? '<p class="ask-own">This is your listing.</p><a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>'
+        var sold = l.status === 'sold';
+        var ownNote = {
+          available: 'This is your listing.',
+          pending: 'This is your listing. A price is agreed, so it shows as pending until the buyer pays.',
+          sold: 'This is your listing. It has sold, and it no longer shows in browse or search.',
+        };
+        var contact = mine
+          ? '<p class="ask-own">' + (ownNote[l.status] || ownNote.available) + '</p>' +
+            '<a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>' +
+            (sold
+              ? '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="available">Put back on sale</button>'
+              : '<button type="button" class="btn btn-outline btn-block" id="statusBtn" data-status="sold">Mark as sold</button>')
+          : sold
+            ? '<p class="ask-own">This has sold. Anything you said to the seller is still in <a href="#/messages">Messages</a>.</p>' +
+              '<a href="#/browse" class="btn btn-outline btn-block">Browse what is for sale</a>'
+          : !state.user
+            ? '<a href="#' + loginPath('/listing/' + l._id + (preset ? '?offer=' + preset : '')) + '" class="btn btn-coral btn-block">Log in to message, offer or save</a>'
             : '<form class="ask-seller" id="askForm">' +
                 '<label class="form-label" for="askBody">Message ' + escapeHtml(firstName(sellerName)) + '</label>' +
                 '<textarea class="form-input form-textarea" id="askBody" name="body" rows="3" maxlength="1000" required>Hi! Is this still available?</textarea>' +
-                '<button class="btn btn-pink btn-block" type="submit">Send message</button>' +
+                '<button class="btn btn-coral btn-block" type="submit">Send message</button>' +
               '</form>' +
+              (l.status === 'pending' ? '' :
+                '<form class="ask-offer" id="offerAsk">' +
+                  '<label class="form-label" for="offerAskAmount">Make an offer</label>' +
+                  '<div class="ask-offer-row">' +
+                    '<div class="input-prefix"><span class="input-prefix-sign" aria-hidden="true">$</span>' +
+                      '<input class="form-input" id="offerAskAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required ' +
+                        'placeholder="' + escapeHtml(String(l.price)) + '" value="' + escapeHtml(preset) + '"></div>' +
+                    '<button class="btn btn-outline" type="submit">Send offer</button>' +
+                  '</div>' +
+                '</form>') +
               '<button class="btn btn-outline btn-block" id="favBtn"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg> Save</button>';
 
         $('#detail').innerHTML =
           '<a href="#/browse" class="detail-back"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Back to listings</a>' +
           '<div class="detail-grid">' +
             '<div class="detail-gallery">' + galleryHtml(l) + '</div>' +
-            '<aside class="buy-box" aria-label="Listing summary">' +
-              '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
+            '<div class="buy-box-wrap paper"><aside class="buy-box folded" aria-label="Listing summary">' +
+              '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) +
+                (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              priceSticker(l.price, l._id, 'sticker-lg detail-sticker') +
+              '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
+              '<p class="detail-place" id="detailPlace"' + (l.neighborhood ? '' : ' hidden') + '>' + PIN_ICON +
+                '<span>' + escapeHtml(l.neighborhood || '') + '</span></p>' +
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
-                '<div><dt>Email</dt><dd>' + (l.email ? '<a href="mailto:' + escapeHtml(l.email) + '">' + escapeHtml(l.email) + '</a>' : 'Not given') + '</dd></div>' +
-                '<div><dt>Phone</dt><dd>' + (l.tel ? '<a href="tel:' + escapeHtml(String(l.tel).replace(/[^\d+]/g, '')) + '">' + escapeHtml(l.tel) + '</a>' : 'Not given') + '</dd></div>' +
               '</dl>' +
+              (mine ? '' : '<p class="seller-note">Email and phone stay private: you talk in messages.</p>') +
               '<p class="detail-watchers"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> ' + watching + (watching === 1 ? ' person' : ' people') + ' watching</p>' +
-              (located ? '<div id="detailMap" class="detail-map"></div>' : '') +
-            '</aside>' +
+              (located ? '<div id="detailMap" class="detail-map"></div>' +
+                (l.approximate ? '<p class="detail-map-note">Approximate location: the item is somewhere in this circle.</p>' : '') : '') +
+            '</aside></div>' +
             '<div class="detail-info">' +
               '<h2 class="detail-subhead">Description</h2>' +
               '<p class="detail-desc">' + escapeHtml(l.description) + '</p>' +
               '<h2 class="detail-subhead">Details</h2>' +
               '<dl class="detail-meta">' +
+                (CONDITIONS[l.condition] ? '<div><dt>Condition</dt><dd>' + CONDITIONS[l.condition] + '</dd></div>' : '') +
                 '<div><dt>Quantity</dt><dd>' + escapeHtml(String(l.quantity || 1)) + '</dd></div>' +
               '</dl>' +
             '</div>' +
@@ -949,8 +1499,18 @@ function listingDetailPage(params) {
 
         if (located) {
           var map = baseMap('detailMap', { scrollWheelZoom: false });
-          map.setView([+l.latitude, +l.longitude], 14);
-          priceMarker(l).addTo(map);
+          if (l.approximate) {
+            // The point is moved up to APPROX_METERS from the real one, so the
+            // circle round it always holds the real spot. No pin: a pin would
+            // say "here" about a place that is not it.
+            map.setView([+l.latitude, +l.longitude], 15);
+            L.circle([+l.latitude, +l.longitude], {
+              radius: APPROX_METERS, color: '#D4483A', weight: 2, fillColor: '#FF6B5C', fillOpacity: 0.18, interactive: false,
+            }).addTo(map);
+          } else {
+            map.setView([+l.latitude, +l.longitude], 14);
+            priceMarker(l).addTo(map);
+          }
         }
 
         $$('.gallery-thumb').forEach(function(thumb) {
@@ -961,6 +1521,27 @@ function listingDetailPage(params) {
             if (credit) credit.innerHTML = photoCreditHtml((l.photoCredits || [])[+thumb.dataset.index]);
           });
         });
+
+        var offerAsk = $('#offerAsk');
+        if (offerAsk) {
+          offerAsk.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            var btn = this.querySelector('button[type="submit"]');
+            btn.disabled = true; btn.textContent = 'Sending...';
+            try {
+              var thread = await API.offerOnListing(l._id, this.amount.value);
+              router.navigate('/messages/' + thread._id);
+            } catch (err) {
+              showToast(err.message, 'error');
+              btn.disabled = false; btn.textContent = 'Send offer';
+            }
+          });
+          // From the home page's offer: the amount is filled in, ready to send.
+          if (preset) {
+            offerAsk.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            offerAsk.amount.focus({ preventScroll: true });
+          }
+        }
 
         var askForm = $('#askForm');
         if (askForm) {
@@ -978,11 +1559,40 @@ function listingDetailPage(params) {
           });
         }
 
+        // Walk time, only if the location is already allowed: this page never asks.
+        if (located) {
+          knownLocation().then(function(loc) {
+            var place = $('#detailPlace');
+            if (!loc || !place) return;
+            var walk = walkText(metersBetween(loc, { lat: Number(l.latitude), lng: Number(l.longitude) }));
+            if (!walk) return;
+            place.querySelector('span').textContent = walk + (l.neighborhood ? ' \u00b7 ' + l.neighborhood : '');
+            place.hidden = false;
+          });
+        }
+
+        var statusBtn = $('#statusBtn');
+        if (statusBtn) {
+          statusBtn.addEventListener('click', async function() {
+            var next = this.dataset.status;
+            this.disabled = true;
+            try {
+              await API.setListingStatus(l._id, next);
+              showToast(next === 'sold' ? 'Marked as sold' : 'Back on sale');
+              listingDetailPage(params);
+            } catch (err) {
+              showToast(err.message, 'error');
+              this.disabled = false;
+            }
+          });
+        }
+
         var favBtn = $('#favBtn');
         if (favBtn) {
           favBtn.addEventListener('click', async function() {
             try {
               await API.addFavorite(l._id);
+              if (!isSaved(l)) state.user.favoriteListings = (state.user.favoriteListings || []).concat(l._id);
               this.innerHTML = '<svg width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg> Saved';
               this.disabled = true;
               showToast('Added to favorites');
@@ -1045,7 +1655,7 @@ var PIN_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" st
 var sellPage = requireAuth(function() {
   render(
     '<div class="page">' + navbar('sell') +
-      '<section class="form-page"><div class="container"><div class="card form-card">' +
+      '<section class="form-page"><div class="container paper"><div class="card form-card folded">' +
         '<h1>Create Listing</h1>' +
         '<p class="subtitle">What are you selling today?</p>' +
         '<p id="locInfo" class="form-location" role="status">' + PIN_ICON + '<span><strong>Finding your location…</strong></span></p>' +
@@ -1061,8 +1671,7 @@ var sellPage = requireAuth(function() {
           '</div>' +
           '<div class="form-group"><label class="form-label" for="sellDescription">Description</label>' +
             '<textarea class="form-textarea" id="sellDescription" name="description" placeholder="Describe your item in detail..." required></textarea></div>' +
-          '<div class="form-group"><label class="form-label" for="sellCategory">Category</label>' +
-            '<select class="form-select" id="sellCategory" name="category" required>' + categoryOptions() + '</select></div>' +
+          categoryConditionRow('sell') +
           '<div class="form-group">' +
             '<span class="form-label-text">Photos (up to 5)</span>' +
             '<input class="dropzone-input" type="file" id="images" name="images" accept="image/*" multiple aria-describedby="dropzoneHint">' +
@@ -1073,7 +1682,7 @@ var sellPage = requireAuth(function() {
             '</label>' +
             '<div id="imagePreview" class="image-preview"></div>' +
           '</div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Publish Listing</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Publish Listing</button>' +
         '</form>' +
       '</div></div></section>' +
     '</div>',
@@ -1142,6 +1751,7 @@ var sellPage = requireAuth(function() {
           fd.append('quantity', this.quantity.value);
           fd.append('description', this.description.value);
           fd.append('category', this.category.value);
+          fd.append('condition', this.condition.value);
           fd.append('latitude', this.latitude.value);
           fd.append('longitude', this.longitude.value);
           var photos = await Promise.all(Array.from(fileInput.files).map(shrinkPhoto));
@@ -1161,7 +1771,7 @@ var sellPage = requireAuth(function() {
 var editPage = requireAuth(function(params) {
   render(
     '<div class="page">' + navbar() +
-      '<section class="form-page"><div class="container"><div class="card form-card" id="editContent">' +
+      '<section class="form-page"><div class="container paper"><div class="card form-card folded" id="editContent">' +
         '<div class="loader"></div>' +
       '</div></div></section>' +
     '</div>',
@@ -1181,10 +1791,9 @@ var editPage = requireAuth(function(params) {
             '</div>' +
             '<div class="form-group"><label class="form-label" for="editDescription">Description</label>' +
               '<textarea class="form-textarea" id="editDescription" name="description" required>' + escapeHtml(l.description) + '</textarea></div>' +
-            '<div class="form-group"><label class="form-label" for="editCategory">Category</label>' +
-              '<select class="form-select" id="editCategory" name="category" required>' + categoryOptions(l.category) + '</select></div>' +
+            categoryConditionRow('edit', l) +
             '<div class="form-actions">' +
-              '<button class="btn btn-pink" type="submit" style="flex:1">Update Listing</button>' +
+              '<button class="btn btn-coral" type="submit" style="flex:1">Update Listing</button>' +
               '<a href="#/profile" class="btn btn-outline">Cancel</a>' +
             '</div>' +
           '</form>';
@@ -1196,6 +1805,7 @@ var editPage = requireAuth(function(params) {
             await API.updateListing(params.id, {
               title: this.title.value, price: this.price.value, quantity: this.quantity.value,
               description: this.description.value, category: this.category.value,
+              condition: this.condition.value,
             });
             showToast('Listing updated!');
             router.navigate('/profile');
@@ -1220,6 +1830,7 @@ var profilePage = requireAuth(function() {
       try {
         var data = await API.getProfile();
         var u = data.user, listings = data.listings, favs = data.favorites;
+        if (state.user) state.user.favoriteListings = u.favoriteListings || [];
         $('#profileContent').innerHTML =
           '<div class="profile-header">' +
             '<div class="profile-greeting"><h1>Hello, ' + escapeHtml(firstName(u.name || u.username)) + '</h1><p>' + escapeHtml(u.email || '') + '</p></div>' +
@@ -1232,11 +1843,11 @@ var profilePage = requireAuth(function() {
           '<div id="tabContent">' +
             '<div id="tab-listings" role="tabpanel" aria-labelledby="tabbtn-listings">' +
               (listings.length === 0
-                ? '<div class="empty"><p>You haven\'t listed anything yet.</p><a href="#/sell" class="btn btn-pink" style="margin-top:1rem">Create Listing</a></div>'
+                ? emptyState('You haven\'t listed anything yet.', '<a href="#/sell" class="btn btn-coral">Sell something</a>')
                 : listings.map(function(l) {
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + escapeHtml(l.title) + '</h3>' +
-                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + '</p>' +
+                      '<p class="price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
                       '<p>' + escapeHtml(CATEGORIES[l.category] || l.category) + ' &middot; ' + (l.favoriteUsers ? l.favoriteUsers.length : 0) + ' watching</p>' +
                     '</div><div class="profile-listing-actions">' +
                       '<a href="#/listing/' + l._id + '" class="btn btn-outline btn-sm">View</a>' +
@@ -1247,7 +1858,7 @@ var profilePage = requireAuth(function() {
             '</div>' +
             '<div id="tab-favorites" role="tabpanel" aria-labelledby="tabbtn-favorites" hidden>' +
               (favs.length === 0
-                ? '<div class="empty"><p>No favorites yet.</p><a href="#/browse" class="btn btn-pink" style="margin-top:1rem">Browse Listings</a></div>'
+                ? emptyState('No favorites yet. Tap the heart on anything you like.', '<a href="#/browse" class="btn btn-coral">Browse listings</a>')
                 : favs.map(function(f) {
                     var isObj = typeof f === 'object' && f;
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
@@ -1377,7 +1988,7 @@ var messagesPage = requireAuth(function() {
       try {
         var list = await API.getConversations();
         box.innerHTML = '<h1>Messages</h1>' + (list.length === 0
-          ? '<div class="empty"><p>No messages yet. Find something you like and message the seller.</p><a href="#/browse" class="btn btn-pink" style="margin-top:1rem">Browse listings</a></div>'
+          ? emptyState('No messages yet. Find something you like and message the seller.', '<a href="#/browse" class="btn btn-coral">Browse listings</a>')
           : '<ul class="inbox-list">' + list.map(function(c) {
               return '<li><a class="inbox-row' + (c.unread ? ' unread' : '') + '" href="#/messages/' + c._id + '">' +
                 convThumb(c.listingImage) +
@@ -1387,7 +1998,7 @@ var messagesPage = requireAuth(function() {
                   '<span class="inbox-listing">' + (c.role === 'buyer' ? 'Buying ' : 'Selling ') + escapeHtml(c.listingTitle) + '</span>' +
                   '<span class="inbox-preview">' + escapeHtml(messagePreview(c.last, c.otherName)) + '</span>' +
                 '</span>' +
-                (c.agreedPrice != null ? '<span class="inbox-agreed"><span class="visually-hidden">Agreed price </span>' + priceSticker(c.agreedPrice, 2, 'sticker-sm') + '</span>' : '') +
+                (c.agreedPrice != null ? '<span class="inbox-agreed"><span class="visually-hidden">Agreed price </span>' + priceTag(c.agreedPrice, 'price-tag-sm') + '</span>' : '') +
                 (c.unread ? '<span class="unread-dot"><span class="visually-hidden">New</span></span>' : '') +
               '</a></li>';
             }).join('') + '</ul>');
@@ -1442,11 +2053,11 @@ function messageHtml(m, t) {
     return '<li class="msg msg-offer' + side + ' is-' + escapeHtml(m.status) + '">' +
       '<div class="offer-card">' +
         '<p class="offer-who">' + (m.mine ? 'You offered' : escapeHtml(other) + ' offered') + '</p>' +
-        priceSticker(m.amount, m.mine ? 1 : 0) +
+        priceTag(m.amount) +
         '<p class="offer-status">' + escapeHtml(status) + '</p>' +
         (canAnswer
           ? '<div class="offer-actions">' +
-              '<button class="btn btn-pink btn-sm" data-accept="' + m._id + '">Accept ' + escapeHtml(formatPrice(m.amount)) + '</button>' +
+              '<button class="btn btn-coral btn-sm" data-accept="' + m._id + '">Accept ' + escapeHtml(formatPrice(m.amount)) + '</button>' +
               '<button class="btn btn-outline btn-sm" data-decline="' + m._id + '">Decline</button>' +
             '</div>'
           : '') +
@@ -1466,41 +2077,49 @@ function messageHtml(m, t) {
   return '';
 }
 
-// The deal so far: the agreed price once there is one, then how the buyer will pay.
+// The deal so far, as a receipt: before a price is agreed, a place to propose
+// one; after, the agreed price and how the buyer will pay.
 function dealHtml(t) {
   var other = firstName(t.otherName);
+  var head = '<div class="receipt-body">';
+  var item = '<p class="receipt-row"><span>ITEM</span><span class="receipt-item">' + escapeHtml(shortTitle(t.listingTitle)) + '</span></p>' +
+    '<p class="receipt-row"><span>ASKING</span><span>' + receiptMoney(t.listingPrice) + '</span></p>';
+  var tail = '</div><div class="receipt-tear" aria-hidden="true"></div>';
   if (t.agreedPrice == null) {
-    return '<section class="deal" aria-labelledby="dealHead">' +
-      '<h2 id="dealHead">Agree on a price</h2>' +
-      '<p class="deal-note">Asking ' + escapeHtml(formatPrice(t.listingPrice)) + '. Propose a price; when one of you accepts the other\'s, it is set here for both of you.</p>' +
-      '<form class="offer-form" id="offerForm">' +
-        '<label class="visually-hidden" for="offerAmount">Your price in dollars</label>' +
-        '<div class="input-prefix"><span class="input-prefix-sign" aria-hidden="true">$</span>' +
-          '<input class="form-input" id="offerAmount" name="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="' + escapeHtml(String(t.listingPrice)) + '" required></div>' +
-        '<button class="btn btn-outline" type="submit">Propose</button>' +
+    return '<section class="deal receipt" aria-labelledby="dealHead">' + head +
+      '<h2 class="receipt-title" id="dealHead">MAKE AN OFFER</h2>' +
+      '<hr class="receipt-rule">' + item +
+      '<form id="offerForm">' +
+        '<p class="receipt-row receipt-pay"><label for="offerAmount">YOU PROPOSE</label>' +
+          '<span class="receipt-input">$<input id="offerAmount" name="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="' + escapeHtml(String(t.listingPrice)) + '" required></span></p>' +
+        '<hr class="receipt-rule">' +
+        '<button class="receipt-send" type="submit">PROPOSE</button>' +
       '</form>' +
-    '</section>';
+      '<p class="receipt-foot">When one of you accepts the other\'s price, it is set here for both of you.</p>' +
+    tail + '</section>';
   }
   var payment;
   if (t.paymentMethod) {
-    payment = '<p class="deal-paid">' + payIcon(t.paymentMethod, 32) + '<span>' +
+    payment = '<p class="deal-paid">' + payIcon(t.paymentMethod, 28) + '<span>' +
       (t.role === 'buyer' ? 'You will pay' : escapeHtml(other) + ' will pay') + ' with <strong>' + escapeHtml(payMethod(t.paymentMethod).label) + '</strong></span></p>';
   } else if (t.role === 'buyer') {
     payment = '<fieldset class="pay-choices"><legend>How will you pay?</legend>' +
       PAY_METHODS.map(function(m) {
-        return '<button type="button" class="pay-choice" data-pay="' + m.key + '">' + payIcon(m.key, 30) + '<span>' + escapeHtml(m.label) + '</span></button>';
+        return '<button type="button" class="pay-choice" data-pay="' + m.key + '">' + payIcon(m.key, 28) + '<span>' + escapeHtml(m.label) + '</span></button>';
       }).join('') +
     '</fieldset>';
   } else {
-    payment = '<p class="deal-note">Waiting for ' + escapeHtml(other) + ' to pick how they will pay.</p>';
+    payment = '<p class="receipt-foot">Waiting for ' + escapeHtml(other) + ' to pick how they will pay.</p>';
   }
-  return '<section class="deal is-agreed" aria-labelledby="dealHead">' +
-    '<h2 id="dealHead">Agreed price</h2>' +
-    priceSticker(t.agreedPrice, 2, 'sticker-lg deal-sticker') +
-    '<p class="deal-note">Set ' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '. Neither of you can change it now.</p>' +
+  return '<section class="deal receipt is-agreed" aria-labelledby="dealHead">' + head +
+    '<h2 class="receipt-title" id="dealHead">DEAL</h2>' +
+    '<hr class="receipt-rule">' + item +
+    '<p class="receipt-row receipt-total"><span>AGREED</span><span>' + receiptMoney(t.agreedPrice) + '</span></p>' +
+    '<p class="receipt-row"><span>SET</span><span>' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toUpperCase()) + '</span></p>' +
+    '<hr class="receipt-rule">' +
     payment +
-    '<p class="deal-fine">BarGain is a demo: no payment is taken.</p>' +
-  '</section>';
+    '<p class="receipt-foot">Neither of you can change the price now. Atticus is a demo: no money moves.</p>' +
+  tail + '</section>';
 }
 
 function drawThread(t, typing) {
@@ -1524,9 +2143,9 @@ function drawThread(t, typing) {
         '<form class="composer" id="composer">' +
           '<label class="visually-hidden" for="composerBody">Message ' + escapeHtml(t.otherName) + '</label>' +
           '<textarea class="form-input" id="composerBody" name="body" rows="1" maxlength="1000" placeholder="Write a message" required></textarea>' +
-          '<button class="btn btn-pink" type="submit">Send</button>' +
+          '<button class="btn btn-coral" type="submit">Send</button>' +
         '</form>' +
-        '<p class="thread-fine">Everyone else on BarGain is a sample account, so they answer on their own.</p>' +
+        '<p class="thread-fine">Everyone else on Atticus is a sample account, so they answer on their own.</p>' +
       '</section>' +
     '</div>';
 
@@ -1608,37 +2227,34 @@ function focusComposer() {
 }
 
 function aboutPage() {
+  function step(icon, title, text) {
+    return '<div class="paper"><div class="how-step folded">' +
+      '<div class="how-step-icon">' + icon + '</div>' +
+      '<h2>' + title + '</h2><p>' + text + '</p>' +
+    '</div></div>';
+  }
   render(
     '<div class="page">' + navbar('about') +
       '<section class="about-page"><div class="container">' +
-        '<h1>About BarGain</h1>' +
-        '<p class="lead">BarGain is a local marketplace that connects buyers and sellers in your area. ' +
-          'Browse items on a live map, connect with sellers, and get the best deals &mdash; ' +
-          'all without leaving your neighborhood.</p>' +
-        '<div class="how-steps" style="margin-top:2rem">' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
-            '</div>' +
-            '<h3>Browse</h3>' +
-            '<p>Search and browse listings from sellers near you. Save your favorites and track items you love.</p>' +
-          '</div>' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>' +
-            '</div>' +
-            '<h3>Sell</h3>' +
-            '<p>List your items in seconds. Your listing appears on the map and is instantly visible to nearby buyers.</p>' +
-          '</div>' +
-          '<div class="how-step">' +
-            '<div class="how-step-icon">' +
-              '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' +
-            '</div>' +
-            '<h3>BarGain</h3>' +
-            '<p>Connect directly with buyers and sellers. No middleman, no fees &mdash; just great deals in your community.</p>' +
+        '<div class="about-intro">' +
+          '<img class="about-cat" src="/images/atticus-cat.svg" alt="Atticus, a black cat folded from paper" width="160" height="200">' +
+          '<div>' +
+            '<h1>About Atticus</h1>' +
+            '<p class="lead">Atticus is a marketplace for your neighborhood. Find things for sale a short walk away, ' +
+              'message the seller, agree on a price, and meet in public to swap.</p>' +
           '</div>' +
         '</div>' +
-        '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-pink">Browse listings</a></p>' +
+        '<div class="how-steps">' +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+            'Find it nearby', 'Browse on a map, or search, and see how far a walk each thing is.') +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+            'Make an offer', 'Name your price. The seller can say yes, pass, or meet you in the middle, and the deal is written on a receipt you both see.') +
+          step('<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+            'Meet in public', 'Pick it up in person, and pay when it is in your hands.') +
+        '</div>' +
+        '<p class="about-demo">Atticus is a demo built by Alex Tong. ' +
+          'Every other account is a sample that answers by itself, no money moves, and a new account is deleted after a day.</p>' +
+        '<p class="about-cta"><a href="#/browse" class="btn btn-coral">Browse listings</a></p>' +
       '</div></section>' +
     '</div>'
   );
@@ -1648,9 +2264,8 @@ function notFoundPage() {
   render(
     '<div class="page">' + navbar('') +
       '<section class="about-page"><div class="container">' +
-        '<h1>Page not found</h1>' +
-        '<p class="lead" style="margin-bottom:1.5rem">There is nothing at this address.</p>' +
-        '<p style="text-align:center"><a href="/#/browse" class="btn btn-pink">Browse listings</a></p>' +
+        emptyState('<strong class="empty-title">Page not found</strong>There is nothing at this address. Atticus looked everywhere.',
+          '<a href="/#/browse" class="btn btn-coral">Browse listings</a>') +
       '</div></section>' +
     '</div>'
   );
@@ -1661,7 +2276,7 @@ function notFoundPage() {
 // =====================
 var router = new Router();
 router
-  .on('/', landingPage)
+  .on('/', homePage)
   .on('/login', loginPage, 'Log in')
   .on('/signup', signupPage, 'Sign up')
   .on('/browse', browsePage, 'Browse')

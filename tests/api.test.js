@@ -88,8 +88,9 @@ test('GET /api/listings includes the seeded demo listings', async () => {
 test('search matches titles case-insensitively', async () => {
   const { body } = await client()('GET', '/api/listings/search?q=macbook');
 
-  assert.equal(body.length, 1);
-  assert.match(body[0].title, /MacBook/);
+  assert.equal(body.listings.length, 1);
+  assert.equal(body.total, 1);
+  assert.match(body.listings[0].title, /MacBook/);
 });
 
 test('search treats regex characters in the query as plain text', async () => {
@@ -97,10 +98,11 @@ test('search treats regex characters in the query as plain text', async () => {
 
   // Unescaped, ".*" would match every title.
   const wildcard = await request('GET', '/api/listings/search?q=' + encodeURIComponent('.*'));
-  assert.deepEqual(wildcard.body, []);
+  assert.deepEqual(wildcard.body.listings, []);
+  assert.equal(wildcard.body.total, 0);
 
   const literal = await request('GET', '/api/listings/search?q=' + encodeURIComponent('(Set of 2)'));
-  assert.equal(literal.body.length, 1);
+  assert.equal(literal.body.listings.length, 1);
 });
 
 // The demo account's plush sits at 40.7128,-74.006, apart from every other listing.
@@ -114,7 +116,8 @@ test('?near lists the nearest listings first, each with its distance', async () 
   assert.equal(near.status, 200);
   assert.equal(near.body.length, all.body.length);
   assert.equal(near.body[0].title, 'Korilakkuma Plush Collectible');
-  assert.equal(near.body[0].distance, 0);
+  // Measured to its approximate point, 40 to 150 m from the real one.
+  assert.ok(near.body[0].distance <= 200);
   const distances = near.body.map(l => l.distance);
   assert.deepEqual(distances, [...distances].sort((a, b) => a - b));
 
@@ -141,12 +144,19 @@ test('?near keeps to the visitor\'s sandbox and leaves out a listing with no loc
   assert.ok(!theirs.body.some(l => l.title === 'Null Island lamp'));
 });
 
-test('search takes ?near too', async () => {
-  const { body } = await client()('GET', `/api/listings/search?q=a&near=${PLUSH}&limit=5`);
+test('search takes ?near too, nearest first unless another sort is asked for', async () => {
+  const { body } = await client()('GET', `/api/listings/search?q=a&near=${PLUSH}`);
 
-  assert.equal(body.length, 5);
-  assert.ok(body.every(l => /a/i.test(l.title)));
-  assert.equal(body[0].title, 'Korilakkuma Plush Collectible');
+  assert.ok(body.listings.every(l => /a/i.test(l.title + l.description)));
+  assert.equal(body.listings[0].title, 'Korilakkuma Plush Collectible');
+  const distances = body.listings.map(l => l.distance);
+  assert.deepEqual(distances, [...distances].sort((a, b) => a - b));
+
+  const cheap = (await client()('GET', `/api/listings/search?near=${PLUSH}&within=3000&sort=price-asc`)).body;
+  const prices = cheap.listings.map(l => l.price);
+  assert.ok(prices.length > 0 && cheap.listings.every(l => l.distance <= 3000));
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  assert.equal(cheap.total, cheap.listings.length);
 });
 
 test('a bad ?near, ?within or ?limit is refused', async () => {
@@ -160,11 +170,165 @@ test('a bad ?near, ?within or ?limit is refused', async () => {
   assert.equal((await request('GET', '/api/listings/search?q=a&near=abc')).status, 400);
 });
 
+// --- Search: filters, sorts and pages ---
+
+const searchFor = async query => (await client()('GET', '/api/listings/search?' + query)).body;
+
+test('every listing answer names its neighbourhood, or null without one', async () => {
+  const { listings } = await searchFor('q=chesterfield');
+  assert.equal(listings[0].neighborhood, 'Williamsburg');
+
+  const { request } = await signedInUser();
+  const nowhere = await createListing(request, { title: 'Lamp with no place' });
+  const boston = await createListing(request, { title: 'Boston lamp', latitude: 42.36, longitude: -71.06 });
+  assert.equal((await request('GET', `/api/listings/${nowhere}`)).body.neighborhood, null);
+  assert.equal((await request('GET', `/api/listings/${boston}`)).body.neighborhood, null);
+  const mine = (await request('GET', '/api/profile')).body.listings;
+  assert.ok(mine.every(l => 'neighborhood' in l));
+});
+
+test('only the seller sees a listing\'s exact point; others get one 40 to 150 m off, the same each time', async () => {
+  const { distanceMeters } = require('../lib/geo');
+  const seller = await signedInUser();
+  const id = await createListing(seller.request, { title: 'Exact lamp', latitude: 40.7465, longitude: -74.0014 });
+  const exact = [-74.0014, 40.7465];
+
+  const own = (await seller.request('GET', `/api/listings/${id}`)).body;
+  assert.deepEqual([own.longitude, own.latitude], exact);
+  assert.equal(own.approximate, false);
+  assert.equal(own.location, undefined);
+
+  // A seed listing, as an anonymous visitor sees it, twice.
+  const stored = await (await getDB()).collection('listings').findOne({ title: 'Brown Leather Chesterfield Sofa, 4-Seater', sandbox: null });
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    const { listings } = await searchFor('q=chesterfield');
+    seen.push(listings[0]);
+  }
+  assert.equal(seen[0].approximate, true);
+  assert.equal(seen[0].location, undefined);
+  assert.deepEqual([seen[0].latitude, seen[0].longitude], [seen[1].latitude, seen[1].longitude]);
+  const off = distanceMeters([stored.longitude, stored.latitude], [seen[0].longitude, seen[0].latitude]);
+  assert.ok(off >= 39 && off <= 151, `moved ${off} m`);
+  assert.equal(seen[0].neighborhood, 'Williamsburg');
+
+  // Distances to other people's listings come rounded to 100 m.
+  const near = await searchFor(`near=${PLUSH}&within=5000`);
+  assert.ok(near.listings.every(l => l.distance % 100 === 0));
+
+  // A distance search runs on the approximate point, so it can't be used to
+  // close in on the exact one: 30 m round the real spot finds nothing.
+  const sofa = l => l.title === stored.title;
+  const atExact = await searchFor(`near=${stored.latitude},${stored.longitude}&within=30`);
+  assert.ok(!atExact.listings.some(sofa));
+  const atShown = await searchFor(`near=${seen[0].latitude},${seen[0].longitude}&within=30`);
+  assert.ok(atShown.listings.some(sofa));
+});
+
+test('each saved listing gets its own random move, so the exact point does not give it away', () => {
+  const { withLocation, distanceMeters } = require('../lib/geo');
+  const at = { latitude: 40.7465, longitude: -74.0014 };
+  const [a, b] = [withLocation(at), withLocation(at)];
+  assert.notDeepEqual(a.approxLocation.coordinates, b.approxLocation.coordinates);
+  for (const { approxLocation } of [a, b]) {
+    const off = distanceMeters([at.longitude, at.latitude], approxLocation.coordinates);
+    assert.ok(off >= 39 && off <= 151, `moved ${off} m`);
+  }
+});
+
+test('search matches the description as well as the title', async () => {
+  // "Knopf" is only in the 1966 cookbook's description.
+  const { listings } = await searchFor('q=knopf');
+  assert.deepEqual(listings.map(l => l.title), ['Feasts for All Seasons (1966 Cookbook)']);
+});
+
+test('search filters by category, condition and price, the bounds included', async () => {
+  const electronics = await searchFor('category=electronics');
+  assert.ok(electronics.total > 1);
+  assert.ok(electronics.listings.every(l => l.category === 'electronics'));
+
+  const fair = await searchFor('condition=fair');
+  assert.ok(fair.total > 0 && fair.listings.every(l => l.condition === 'fair'));
+
+  // The plush is $28: a bound at its price keeps it.
+  const band = await searchFor('min=28&max=50');
+  assert.ok(band.listings.some(l => l.price === 28));
+  assert.ok(band.listings.every(l => l.price >= 28 && l.price <= 50));
+
+  const all = await searchFor('');
+  const under50 = (await client()('GET', '/api/listings')).body.filter(l => l.price <= 50).length;
+  assert.equal((await searchFor('max=50')).total, under50);
+  assert.ok(all.total > band.total);
+});
+
+test('search sorts newest first by default, or by price either way', async () => {
+  const newest = (await searchFor('')).listings.map(l => Date.parse(l.createdAt));
+  assert.deepEqual(newest, [...newest].sort((a, b) => b - a));
+
+  const up = (await searchFor('sort=price-asc')).listings.map(l => l.price);
+  assert.deepEqual(up, [...up].sort((a, b) => a - b));
+  const down = (await searchFor('sort=price-desc')).listings.map(l => l.price);
+  assert.deepEqual(down, [...down].sort((a, b) => b - a));
+});
+
+test('search answers a page of 24 at a time, with the total', async () => {
+  const first = await searchFor('sort=price-asc');
+  const second = await searchFor('sort=price-asc&page=2');
+  assert.equal(first.pageSize, 24);
+  assert.equal(first.page, 1);
+  assert.equal(first.listings.length, Math.min(24, first.total));
+  assert.equal(second.listings.length, first.total - first.listings.length);
+
+  const ids = first.listings.concat(second.listings).map(l => l._id);
+  assert.equal(new Set(ids).size, first.total);
+  assert.deepEqual((await searchFor('page=50')).listings, []);
+});
+
+test('a bad search parameter is refused', async () => {
+  const request = client();
+  for (const query of ['category=furniture', 'condition=mint', 'min=-1', 'max=abc', 'min=50&max=10',
+    'sort=nearest', 'sort=cheapest', 'page=0', 'page=1.5', 'page=1001', 'category=home&category=baby',
+    'q=' + 'x'.repeat(101)]) {
+    assert.equal((await request('GET', '/api/listings/search?' + query)).status, 400, query);
+  }
+});
+
 test('GET /api/listings/:id returns 404 for an unknown id and 400 for a malformed one', async () => {
   const request = client();
 
   assert.equal((await request('GET', `/api/listings/${new ObjectId()}`)).status, 404);
   assert.equal((await request('GET', '/api/listings/not-an-id')).status, 400);
+});
+
+// --- Seller contact stays private ---
+
+test('no listing answer carries a seller\'s email or phone', async () => {
+  const seller = await signedInUser();
+  const id = await createListing(seller.request, { title: 'Private lamp' });
+  const stored = await (await getDB()).collection('listings').findOne({ _id: new ObjectId(id) });
+  assert.equal(stored.email, undefined);
+  assert.equal(stored.tel, undefined);
+
+  // A row from before the change still has them; they must not leave the server.
+  const db = await getDB();
+  await db.collection('listings').updateOne({ _id: new ObjectId(id) }, { $set: { email: 'old@example.com', tel: '555-0199' } });
+  await seller.request('POST', `/api/favorites/${id}`);
+
+  const leaks = l => l.email !== undefined || l.tel !== undefined;
+  const answers = [
+    (await client()('GET', '/api/listings')).body,
+    (await client()('GET', '/api/listings/search?q=a')).body.listings,
+    (await seller.request('GET', '/api/listings')).body,
+    [(await seller.request('GET', `/api/listings/${id}`)).body],
+    [(await seller.request('PUT', `/api/listings/${id}`, { price: 30 })).body],
+    (await seller.request('GET', '/api/profile')).body.listings,
+    (await seller.request('GET', '/api/profile')).body.favorites,
+  ];
+  for (const listings of answers) {
+    assert.ok(listings.length > 0);
+    assert.ok(!listings.some(leaks), JSON.stringify(listings.find(leaks)));
+  }
+  assert.ok(answers[2].some(l => l._id === id));
 });
 
 // --- Auth ---
@@ -298,8 +462,10 @@ test('after a demo sign-in, no listing shows up twice', async () => {
   const titles = (await request('GET', '/api/listings')).body.map(l => l.title);
   assert.equal(new Set(titles).size, titles.length);
 
-  const anonymous = (await client()('GET', '/api/listings')).body;
-  assert.equal(titles.length, anonymous.length);
+  // The same listings as anyone else, less the demo copy's armchairs, which
+  // start sold (their buyer has already paid) and so leave its browse.
+  const anonymous = (await client()('GET', '/api/listings')).body.map(l => l.title);
+  assert.deepEqual([...titles].sort(), anonymous.filter(t => !/Armchairs/.test(t)).sort());
 });
 
 // --- Listings: writes ---
@@ -362,9 +528,9 @@ test('a visitor\'s listing is invisible to other visitors and to anonymous ones'
   for (const request of [b.request, client()]) {
     assert.equal((await request('GET', `/api/listings/${id}`)).status, 404);
     assert.ok(!(await request('GET', '/api/listings')).body.some(l => l._id === id));
-    assert.deepEqual((await request('GET', '/api/listings/search?q=zebra')).body, []);
+    assert.deepEqual((await request('GET', '/api/listings/search?q=zebra')).body.listings, []);
   }
-  assert.equal((await a.request('GET', '/api/listings/search?q=zebra')).body.length, 1);
+  assert.equal((await a.request('GET', '/api/listings/search?q=zebra')).body.listings.length, 1);
 });
 
 test('seed listings cannot be edited or deleted, even from a demo copy', async () => {
@@ -530,6 +696,10 @@ test('a new listing with a bad field is refused', async () => {
     { quantity: 'many' },
     { description: { text: 'hi' } },
     { category: 7 },
+    { category: 'furniture' },
+    { category: 'Electronics' },
+    { condition: 'mint' },
+    { condition: ['good'] },
     { latitude: 91, longitude: 0 },
     { latitude: 0, longitude: 'east' },
   ];
@@ -550,8 +720,30 @@ test('a new listing treats blank form fields as not sent', async () => {
   assert.equal(body.price, 0);
   assert.equal(body.quantity, 1);
   assert.equal(body.category, 'other');
+  assert.equal(body.condition, null);
   assert.equal(body.latitude, null);
   assert.equal(body.longitude, null);
+});
+
+test('a listing keeps its condition, and an edit can change it', async () => {
+  const { request } = await signedInUser();
+  const id = await createListing(request, { category: 'sports', condition: 'like-new' });
+  assert.equal((await request('GET', `/api/listings/${id}`)).body.condition, 'like-new');
+
+  const updated = await request('PUT', `/api/listings/${id}`, { condition: 'fair' });
+  assert.equal(updated.body.condition, 'fair');
+  assert.equal(updated.body.category, 'sports');
+});
+
+test('the page and the server know the same categories and conditions', () => {
+  const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  const keysOf = name => {
+    const block = page.match(new RegExp('var ' + name + ' = \\{([^}]*)\\}'))[1];
+    return [...block.matchAll(/^\s*'?([a-z-]+)'?:/gm)].map(m => m[1]);
+  };
+  assert.deepEqual(keysOf('CATEGORIES'), CATEGORIES);
+  assert.deepEqual(keysOf('CONDITIONS'), CONDITIONS);
 });
 
 test('editing a listing with a bad field is refused and changes nothing', async () => {
@@ -567,6 +759,8 @@ test('editing a listing with a bad field is refused and changes nothing', async 
     { quantity: '2.5' },
     { description: 12 },
     { category: {} },
+    { category: 'furniture' },
+    { condition: 'mint' },
     {},
   ];
 
@@ -842,4 +1036,28 @@ test('removing a favorite that is not there changes nothing', async () => {
 
   assert.equal((await user.request('DELETE', `/api/favorites/${new ObjectId()}`)).status, 204);
   assert.deepEqual((await user.request('GET', '/api/me')).body.favoriteListings, [id]);
+});
+
+// --- Limits on writing ---
+
+test('one address may post 20 listings an hour and save or unsave 120 times in 15 minutes', async () => {
+  const { request } = await signedInUser();
+  for (let i = 0; i < 20; i++) await createListing(request, { title: `Lamp ${i}` });
+  const listing = await request('POST', '/api/listings', { title: 'One too many', price: '5' });
+  assert.equal(listing.status, 429);
+  assert.match(listing.body.error, /a lot of listings/);
+  assert.ok(Number(listing.headers.get('retry-after')) > 0);
+
+  const { listings } = (await request('GET', '/api/listings/search?q=chesterfield')).body;
+  const path = `/api/favorites/${listings[0]._id}`;
+  for (let i = 0; i < 60; i++) {
+    assert.equal((await request('POST', path)).status, 204);
+    assert.equal((await request('DELETE', path)).status, 204);
+  }
+  assert.equal((await request('POST', path)).status, 429);
+
+  // Another address is not held back.
+  const other = await signedInUser();
+  await createListing(other.request);
+  assert.equal((await other.request('POST', path)).status, 204);
 });

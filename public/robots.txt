@@ -1,4 +1,4 @@
-# barGain is one page; everything else under this host is the API.
+# Atticus is one page; everything else under this host is the API.
 User-agent: *
 Allow: /
 

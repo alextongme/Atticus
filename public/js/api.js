@@ -1,11 +1,6 @@
 /* ============================
-   BarGain — API Client
+   Atticus — API Client
    ============================ */
-
-function nearQuery(sep, near) {
-  if (!near) return '';
-  return sep + 'near=' + near.lat + ',' + near.lng + '&within=' + near.within + '&limit=' + near.limit;
-}
 
 const API = {
   async request(url, options = {}) {
@@ -30,11 +25,22 @@ const API = {
   logout()                { return this.request('/api/auth/logout', { method: 'POST' }); },
 
   // Listings
-  // near (optional): { lat, lng, within, limit } for the listings nearest a
-  // point, nearest first, found by the server.
-  getListings(near)       { return this.request('/api/listings' + nearQuery('?', near)); },
+  // One page of what is for sale: { listings, total, page, pageSize }.
+  // params: q, category, condition, min, max, sort (nearest, newest,
+  // price-asc, price-desc), page, and near: { lat, lng, within (meters) }.
+  searchListings(params) {
+    const sp = new URLSearchParams();
+    for (const name of ['q', 'category', 'condition', 'min', 'max', 'sort', 'page']) {
+      const value = params[name];
+      if (value !== undefined && value !== null && value !== '') sp.set(name, value);
+    }
+    if (params.near) {
+      sp.set('near', params.near.lat + ',' + params.near.lng);
+      if (params.near.within) sp.set('within', params.near.within);
+    }
+    return this.request('/api/listings/search?' + sp);
+  },
   getListing(id)          { return this.request('/api/listings/' + id); },
-  searchListings(q, near) { return this.request('/api/listings/search?q=' + encodeURIComponent(q) + nearQuery('&', near)); },
   createListing(formData) {
     return fetch('/api/listings', { method: 'POST', body: formData })
       .then(async res => {
@@ -44,6 +50,7 @@ const API = {
       });
   },
   updateListing(id, data) { return this.request('/api/listings/' + id, { method: 'PUT', body: JSON.stringify(data) }); },
+  setListingStatus(id, status) { return this.request('/api/listings/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status: status }) }); },
   deleteListing(id)       { return this.request('/api/listings/' + id, { method: 'DELETE' }); },
 
   // Profile & Favorites
@@ -55,6 +62,7 @@ const API = {
   getConversations()      { return this.request('/api/conversations'); },
   unreadCount()           { return this.request('/api/conversations/unread'); },
   getConversation(id)     { return this.request('/api/conversations/' + id); },
+  offerOnListing(listingId, amount) { return this.request('/api/listings/' + listingId + '/offers', { method: 'POST', body: JSON.stringify({ amount }) }); },
   messageSeller(listingId, body) { return this.request('/api/listings/' + listingId + '/messages', { method: 'POST', body: JSON.stringify({ body }) }); },
   sendMessage(id, body)   { return this.request('/api/conversations/' + id + '/messages', { method: 'POST', body: JSON.stringify({ body }) }); },
   makeOffer(id, amount)   { return this.request('/api/conversations/' + id + '/offers', { method: 'POST', body: JSON.stringify({ amount }) }); },

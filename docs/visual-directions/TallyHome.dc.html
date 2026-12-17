@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tally: home page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#141210}a:hover{color:#000000}
+::placeholder{color:#5C5852;opacity:1}
+</style>
+</helmet>
+<div style="min-height: 2290px; display: flex; flex-direction: column; background: #F1F1EF; color: #141210; font-family: 'Space Mono', monospace">
+
+<header style="background: #FF5A1F">
+<div style="max-width: 1280px; margin: 0 auto; padding: 14px 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
+<a href="#" style="display: flex; align-items: center; min-height: 48px; padding: 0 4px; font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none">Tally</a>
+<div role="search" style="flex: 1 1 420px; min-width: 0; max-width: 640px; height: 48px; display: flex; align-items: center; background: #FFFFFF; border: 2px solid #141210">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141210" stroke-width="2.5" stroke-linecap="square" style="flex: none; margin-left: 12px"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg>
+<input aria-label="Search listings" placeholder="Search your block" style="flex: 1 1 0; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 12px; font: inherit; font-size: 15px; color: #141210">
+<button type="button" style="flex: none; height: 100%; display: flex; align-items: center; gap: 8px; border: 0; border-left: 2px dashed #141210; background: transparent; padding: 0 14px; font: inherit; font-weight: 700; font-size: 14px; color: #141210; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#141210" stroke-width="2" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>PARK SLOPE · 1 MI</button>
+</div>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px 20px">
+<button type="button" style="height: 48px; display: flex; align-items: center; gap: 8px; border: 0; padding: 0 22px 0 16px; background: #141210; color: #FFFFFF; font: inherit; font-weight: 700; font-size: 16px; letter-spacing: 0.08em"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="square"><path d="M12 5v14M5 12h14"></path></svg>SELL</button>
+<a href="#" style="display: flex; align-items: center; min-height: 48px; font-weight: 700; font-size: 15px; text-decoration: none">Messages</a>
+<a href="#" style="display: flex; align-items: center; height: 48px; padding: 0 16px; border: 2px solid #141210; font-weight: 700; font-size: 15px; text-decoration: none; white-space: nowrap">Log in</a>
+</div>
+</div>
+</header>
+
+<nav aria-label="Categories" style="background: #141210">
+<div style="max-width: 1280px; margin: 0 auto; padding: 6px 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase">
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 14px; background: #FFFFFF; color: #141210; text-decoration: none">All</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Electronics</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Home &amp; Garden</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Fashion</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Baby &amp; Kids</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Sports</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Books &amp; Music</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Cars &amp; Motors</a>
+<a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; color: #FFFFFF; text-decoration: none">Everything else</a>
+</div>
+</nav>
+
+<section style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 36px 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 28px 56px">
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px">
+<h1 style="margin: 0; font-family: 'Archivo Black', sans-serif; font-weight: 400; font-size: 44px; line-height: 1">Your block,<br>itemized.</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #5C5852; max-width: 28em">Buy and sell with people a short walk away. Prices first.</p>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; font-size: 15px; letter-spacing: 0.04em">SEE THE MAP<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</div>
+<div style="flex: 2 1 480px; min-width: 0; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 560px; transform: rotate(-1.5deg); filter: drop-shadow(6px 8px 0 rgba(20,18,16,0.2)); font-size: 15px; line-height: 1.6">
+<div style="background: #FFFFFF; padding: 16px 24px 14px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">PIONEER PL-200 TURNTABLE</span><span>$110.00</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">POLAROID ONESTEP CAMERA</span><span>$70.00</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">GARY FISHER MOUNTAIN BIKE</span><span>$180.00</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">OLYMPIA SM9 TYPEWRITER</span><span>$140.00</span></div>
+<div aria-hidden="true" style="margin: 10px 0; border-top: 2px dashed #141210"></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 18px"><span>4 JUST LISTED</span><span>$500.00</span></div>
+</div>
+<div aria-hidden="true" style="height: 12px; background-image: linear-gradient(135deg, #FFFFFF 50%, transparent 50%), linear-gradient(225deg, #FFFFFF 50%, transparent 50%); background-size: 12px 12px"></div>
+</div>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 40px 56px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 20px">
+<h2 style="margin: 0; font-family: 'Archivo Black', sans-serif; font-weight: 400; font-size: 26px">Just listed near you</h2>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 15px; letter-spacing: 0.04em; white-space: nowrap">SEE ALL</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px">
+<sc-for list="{{ listings }}" as="item" hint-placeholder-count="10">
+<article style="min-width: 0; filter: drop-shadow(3px 4px 0 rgba(20,18,16,0.18))">
+<div style="background: #FFFFFF; padding: 10px 10px 4px">
+<img src="{{ item.src }}" alt="{{ item.alt }}" style="display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover">
+<a href="#" style="display: block; margin-top: 10px; font-weight: 700; font-size: 13px; line-height: 1.5; text-transform: uppercase; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ item.title }}</a>
+<div style="margin-top: 2px; font-size: 13px; line-height: 1.5; color: #5C5852; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ item.walk }} · PARK SLOPE</div>
+<div aria-hidden="true" style="margin: 8px 0 4px; border-top: 2px dashed #141210"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="font-family: 'Archivo Black', sans-serif; font-size: 22px">{{ item.price }}</div>
+<button type="button" aria-label="Save {{ item.title }}" style="flex: none; width: 44px; height: 44px; margin-right: -8px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #141210"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5 4.5 13a4.8 4.8 0 0 1 6.8-6.8l.7.7.7-.7A4.8 4.8 0 0 1 19.5 13z"></path></svg></button>
+</div>
+</div>
+<div aria-hidden="true" style="height: 10px; background-image: linear-gradient(135deg, #FFFFFF 50%, transparent 50%), linear-gradient(225deg, #FFFFFF 50%, transparent 50%); background-size: 10px 10px"></div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 40px 56px">
+<div style="background: #FF5A1F; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 28px 36px">
+<img src="/_blob/23b60f6399b96ab4b756d3d880f8d931" alt="Brown leather Chesterfield sofa against a white wall" style="flex: 0 1 300px; min-width: 220px; width: 300px; height: 224px; object-fit: cover; border: 8px solid #FFFFFF; transform: rotate(-3deg); box-shadow: 6px 8px 0 rgba(20,18,16,0.3)">
+<div style="flex: 1 1 300px; min-width: 0">
+<div style="font-weight: 700; font-size: 14px; letter-spacing: 0.1em">OPEN TO OFFERS</div>
+<h2 style="margin: 6px 0 12px; font-family: 'Archivo Black', sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1">Make an offer</h2>
+<a href="#" style="display: block; font-weight: 700; font-size: 18px; line-height: 1.3">Brown Leather Chesterfield Sofa, 4-Seater</a>
+<div style="margin-top: 4px; font-size: 14px; line-height: 1.5">6 MIN WALK · PARK SLOPE · HOME &amp; GARDEN</div>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.6; max-width: 30em">The seller is open to less than the asking price. Name your number and they can say yes, pass, or meet you in the middle.</p>
+</div>
+<div style="flex: 0 1 320px; min-width: 260px; transform: rotate(2deg); filter: drop-shadow(8px 10px 0 rgba(20,18,16,0.28)); font-size: 15px; line-height: 1.5">
+<div style="background: #FFFFFF; padding: 22px 24px 18px">
+<div style="text-align: center; font-weight: 700; font-size: 17px; letter-spacing: 0.18em">YOUR OFFER</div>
+<div aria-hidden="true" style="margin: 12px 0; border-top: 2px dashed #141210"></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>ITEM</span><span>CHESTERFIELD SOFA</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>ASKING</span><span>$650.00</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px">
+<label for="tally-offer" style="font-weight: 700">YOU PAY</label>
+<span style="display: flex; align-items: center; gap: 6px; font-weight: 700">$<input id="tally-offer" inputmode="decimal" placeholder="575.00" style="width: 120px; height: 44px; border: 2px solid #141210; background: #FFFFFF; padding: 0 10px; font: inherit; font-weight: 700; color: #141210; text-align: right"></span>
+</div>
+<div aria-hidden="true" style="margin: 12px 0; border-top: 2px dashed #141210"></div>
+<button type="button" style="width: 100%; height: 48px; border: 0; background: #141210; color: #FFFFFF; font: inherit; font-weight: 700; font-size: 16px; letter-spacing: 0.08em">SEND OFFER</button>
+<div style="margin-top: 12px; text-align: center; font-size: 13px; letter-spacing: 0.06em">PICK UP: 6 MIN WALK</div>
+</div>
+<div aria-hidden="true" style="height: 12px; background-image: linear-gradient(135deg, #FFFFFF 50%, transparent 50%), linear-gradient(225deg, #FFFFFF 50%, transparent 50%); background-size: 12px 12px"></div>
+</div>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 40px 64px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 20px">
+<h2 style="margin: 0; font-family: 'Archivo Black', sans-serif; font-weight: 400; font-size: 26px">Under $50</h2>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 15px; letter-spacing: 0.04em; white-space: nowrap">SEE ALL</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px">
+<sc-for list="{{ cheap }}" as="item" hint-placeholder-count="5">
+<article style="min-width: 0; filter: drop-shadow(3px 4px 0 rgba(20,18,16,0.18))">
+<div style="background: #FFFFFF; padding: 10px 10px 4px">
+<img src="{{ item.src }}" alt="{{ item.alt }}" style="display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover">
+<a href="#" style="display: block; margin-top: 10px; font-weight: 700; font-size: 13px; line-height: 1.5; text-transform: uppercase; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ item.title }}</a>
+<div style="margin-top: 2px; font-size: 13px; line-height: 1.5; color: #5C5852; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ item.walk }} · PARK SLOPE</div>
+<div aria-hidden="true" style="margin: 8px 0 4px; border-top: 2px dashed #141210"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="font-family: 'Archivo Black', sans-serif; font-size: 22px">{{ item.price }}</div>
+<button type="button" aria-label="Save {{ item.title }}" style="flex: none; width: 44px; height: 44px; margin-right: -8px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #141210"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5 4.5 13a4.8 4.8 0 0 1 6.8-6.8l.7.7.7-.7A4.8 4.8 0 0 1 19.5 13z"></path></svg></button>
+</div>
+</div>
+<div aria-hidden="true" style="height: 10px; background-image: linear-gradient(135deg, #FFFFFF 50%, transparent 50%), linear-gradient(225deg, #FFFFFF 50%, transparent 50%); background-size: 10px 10px"></div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<footer style="margin-top: auto; background: #141210; color: #FFFFFF">
+<div style="max-width: 1280px; margin: 0 auto; padding: 36px 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px">
+<div>
+<div style="font-family: 'Archivo Black', sans-serif; font-size: 24px; letter-spacing: 0.04em; text-transform: uppercase">Tally</div>
+<div style="margin-top: 8px; font-size: 14px; line-height: 1.5; letter-spacing: 0.08em">THANK YOU, NEIGHBOR</div>
+</div>
+<div role="img" aria-label="Barcode" style="flex: 0 1 220px; min-width: 120px; height: 44px; background-image: repeating-linear-gradient(90deg, #FFFFFF 0 3px, transparent 3px 5px, #FFFFFF 5px 6px, transparent 6px 10px, #FFFFFF 10px 14px, transparent 14px 17px)"></div>
+<nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 0 28px; font-weight: 700; font-size: 15px">
+<a href="#" style="display: flex; align-items: center; min-height: 44px; color: #FFFFFF; text-decoration: none">Sell something</a>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; color: #FFFFFF; text-decoration: none">Safety tips</a>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; color: #FFFFFF; text-decoration: none">Help</a>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; color: #FFFFFF; text-decoration: none">About</a>
+</nav>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2290}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+listings: [
+{ src: "/_blob/04bdb26f4b6526180033349e09e122b4", alt: "Pioneer PL-200 turntable", price: "$110.00", title: "Pioneer PL-200 Turntable", walk: "3 MIN WALK" },
+{ src: "/_blob/3584827a8a0452eb3b30306c849f3592", alt: "Vintage Polaroid OneStep camera", price: "$70.00", title: "Polaroid OneStep Land Camera (Vintage)", walk: "4 MIN WALK" },
+{ src: "/_blob/38ea24fa825f0c8001ca58d4fabbfe0c", alt: "Gary Fisher Wahoo mountain bike", price: "$180.00", title: "Gary Fisher Wahoo Mountain Bike", walk: "6 MIN WALK" },
+{ src: "/_blob/e4ce7d7fe4768959ab914567b45f9ae3", alt: "Olympia SM9 typewriter", price: "$140.00", title: "Olympia SM9 Typewriter (1972)", walk: "7 MIN WALK" },
+{ src: "/_blob/48a56dca04e10059060561c5a16c65b1", alt: "Pair of Danish modern armchairs", price: "$320.00", title: "Mid-Century Danish Modern Armchairs (Set of 2)", walk: "8 MIN WALK" },
+{ src: "/_blob/45a5435574aae9769e18f5fb32b6e2c0", alt: "Nintendo Switch with gray Joy-Cons", price: "$200.00", title: "Nintendo Switch with Gray Joy-Cons", walk: "9 MIN WALK" },
+{ src: "/_blob/ea91fbc013dab41d81ac7c45420d1fe5", alt: "Audio-Technica studio headphones", price: "$85.00", title: "Audio-Technica ATH-M50s Studio Headphones", walk: "11 MIN WALK" },
+{ src: "/_blob/7e0bf734981f1c4441950ce8dd1c853e", alt: "Blue Levi's denim trucker jacket", price: "$65.00", title: "Levi's Denim Trucker Jacket, Size 38", walk: "12 MIN WALK" },
+{ src: "/_blob/462c323f89c4b87cc6053795177070c5", alt: "Black DeArmond electric guitar", price: "$320.00", title: "DeArmond M-75 Electric Guitar (by Guild)", walk: "14 MIN WALK" },
+{ src: "/_blob/d85a68bc3bf171f046b00d4448caa4c1", alt: "Dark red Honda Shadow motorcycle", price: "$2,900.00", title: "Honda Shadow 600 Cruiser", walk: "15 MIN WALK" }
+],
+cheap: [
+{ src: "/_blob/382d97198c0eb627dd83166c0f3a0e0f", alt: "Two bowls of hens and chicks succulents", price: "$35.00", title: "Hens and Chicks Succulent Bowls (2)", walk: "2 MIN WALK" },
+{ src: "/_blob/953bf90ad4f4f5d851dc6fdca09fac04", alt: "Korilakkuma plush bear", price: "$28.00", title: "Korilakkuma Plush Collectible", walk: "5 MIN WALK" },
+{ src: "/_blob/9090f864db586368d858ca67dd5719a7", alt: "Lumsing waterproof Bluetooth speaker", price: "$25.00", title: "Lumsing Waterproof Bluetooth Speaker", walk: "5 MIN WALK" },
+{ src: "/_blob/1403f01fa873b10aa962f54ba5f0dba7", alt: "See Kai Run toddler Mary Janes", price: "$20.00", title: "See Kai Run Girls' Mary Janes, Toddler Size 7", walk: "9 MIN WALK" },
+{ src: "/_blob/060398ea18866879fae764c7020ff39b", alt: "Feasts for All Seasons cookbook from 1966", price: "$8.00", title: "Feasts for All Seasons (1966 Cookbook)", walk: "10 MIN WALK" }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const { MemoryDb } = require('../lib/memoryDb');
 const { ensureDemoData, DEMO_USERNAME } = require('../lib/seed');
+const { CONDITIONS } = require('../lib/catalog');
 
 test('ensureDemoData creates the demo user with a hashed password and three listings', async () => {
   const db = new MemoryDb();
@@ -19,6 +20,8 @@ test('ensureDemoData creates the demo user with a hashed password and three list
   for (const listing of listings) {
     assert.equal(listing.sellerId, String(user._id));
     assert.equal(typeof listing.price, 'number');
+    assert.ok(CONDITIONS.includes(listing.condition), listing.title);
+    assert.equal(listing.email, undefined);
   }
 });
 
