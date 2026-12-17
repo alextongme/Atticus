@@ -903,6 +903,17 @@ test('vercel.json gives the static files the same security headers as the app', 
   assert.equal(require('../api'), app);
 });
 
+test('vercel.json sends every bargain.alextong.me path to atticus.alextong.me', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+  const [rule, ...rest] = config.redirects;
+
+  assert.equal(rest.length, 0);
+  assert.deepEqual(rule.has, [{ type: 'host', value: 'bargain.alextong.me' }]);
+  assert.equal(rule.source, '/:path(.*)');
+  assert.equal(rule.destination, 'https://atticus.alextong.me/:path');
+  assert.equal(rule.permanent, true);
+});
+
 test('every response carries the security headers, and the page loads no inline script', async () => {
   for (const url of ['/', '/api/health', '/css/styles.css', '/no/such/page']) {
     const res = await fetch(base + url);

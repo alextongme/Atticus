@@ -37,7 +37,7 @@ app.use(session({
   store: new DbSessionStore(),
   resave: false,
   saveUninitialized: false,
-  secret: process.env.SESSION_SECRET || 'bargain-dev-secret',
+  secret: process.env.SESSION_SECRET || 'atticus-dev-secret',
   proxy: true,
   cookie: {
     secure: process.env.NODE_ENV === 'production',

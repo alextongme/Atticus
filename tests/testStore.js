@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const url = process.env.TEST_MONGODB_URI;
 if (url) {
   process.env.MONGODB_URI = url;
-  process.env.DB_NAME = `bargain-test-${process.pid}`;
+  process.env.DB_NAME = `atticus-test-${process.pid}`;
 } else {
   delete process.env.MONGODB_URI; // never reach for a real cluster from a test
 }
