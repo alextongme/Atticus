@@ -1071,6 +1071,7 @@ h3 { font-size: 1.05rem; }
   font-size: 0.85rem;
   color: var(--muted);
 }
+.detail-map-note { margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted); }
 .detail-map {
   isolation: isolate;
   height: 180px;

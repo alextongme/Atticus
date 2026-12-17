@@ -186,6 +186,36 @@ test('every listing answer names its neighbourhood, or null without one', async 
   assert.ok(mine.every(l => 'neighborhood' in l));
 });
 
+test('only the seller sees a listing\'s exact point; others get one 40 to 150 m off, the same each time', async () => {
+  const { distanceMeters } = require('../lib/geo');
+  const seller = await signedInUser();
+  const id = await createListing(seller.request, { title: 'Exact lamp', latitude: 40.7465, longitude: -74.0014 });
+  const exact = [-74.0014, 40.7465];
+
+  const own = (await seller.request('GET', `/api/listings/${id}`)).body;
+  assert.deepEqual([own.longitude, own.latitude], exact);
+  assert.equal(own.approximate, false);
+  assert.equal(own.location, undefined);
+
+  // A seed listing, as an anonymous visitor sees it, twice.
+  const stored = await (await getDB()).collection('listings').findOne({ title: 'Brown Leather Chesterfield Sofa, 4-Seater', sandbox: null });
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    const { listings } = await searchFor('q=chesterfield');
+    seen.push(listings[0]);
+  }
+  assert.equal(seen[0].approximate, true);
+  assert.equal(seen[0].location, undefined);
+  assert.deepEqual([seen[0].latitude, seen[0].longitude], [seen[1].latitude, seen[1].longitude]);
+  const off = distanceMeters([stored.longitude, stored.latitude], [seen[0].longitude, seen[0].latitude]);
+  assert.ok(off >= 39 && off <= 151, `moved ${off} m`);
+  assert.equal(seen[0].neighborhood, 'Williamsburg');
+
+  // Distances to other people's listings come rounded to 100 m.
+  const near = await searchFor(`near=${PLUSH}&within=5000`);
+  assert.ok(near.listings.every(l => l.distance % 100 === 0));
+});
+
 test('search matches the description as well as the title', async () => {
   // "Knopf" is only in the 1966 cookbook's description.
   const { listings } = await searchFor('q=knopf');

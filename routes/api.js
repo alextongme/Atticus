@@ -8,7 +8,7 @@ const { getDB } = require('../lib/dbConnect');
 const { ensureDemoData } = require('../lib/seed');
 const { visibleListings, removeListingPhotos, expireSandboxes, cloneSeedUser } = require('../lib/sandbox');
 const messages = require('../lib/messages');
-const { toPoint, withLocation } = require('../lib/geo');
+const { toPoint, withLocation, shiftedPoint } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
 const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
 const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
@@ -323,19 +323,32 @@ async function searchListings(db, filter, search) {
 }
 
 // --- What a listing shows ---
-// A seller's email and phone stay on their account: buyers reach them through
-// messages. Listings stopped copying them on 2026-12-17; this also hides them
-// on any older row still holding them. Every listing says which New York
-// neighbourhood it is in (null outside the table in lib/neighborhoods.js).
-const publicListing = ({ email, tel, ...listing }) => ({
-  ...listing,
-  neighborhood: neighborhoodOf(listing.latitude, listing.longitude),
-});
+// A listing as `viewerId` (the signed-in visitor, if any) sees it.
+// - A seller's email and phone stay on their account: buyers reach them
+//   through messages. Listings stopped copying them on 2026-12-17; this also
+//   hides them on any older row still holding them.
+// - It names its New York neighbourhood (null outside lib/neighborhoods.js),
+//   worked out from the exact point.
+// - Only the seller sees the exact point. Anyone else gets it moved 40 to
+//   150 m (lib/geo.js shiftedPoint), marked `approximate`, with a distance
+//   rounded to 100 m, so the answers can't be used to find the real spot.
+//   The GeoJSON `location` copy never leaves the server.
+const LOCATION_KEY = process.env.SESSION_SECRET || 'atticus-dev-location-key';
+
+function publicListing({ email, tel, location, ...listing }, viewerId) {
+  const shown = { ...listing, neighborhood: neighborhoodOf(listing.latitude, listing.longitude), approximate: false };
+  const own = viewerId && listing.sellerId === String(viewerId);
+  if (own || typeof listing.latitude !== 'number' || typeof listing.longitude !== 'number') return shown;
+  Object.assign(shown, shiftedPoint(listing.latitude, listing.longitude, listing._id, LOCATION_KEY), { approximate: true });
+  if (typeof listing.distance === 'number') shown.distance = Math.round(listing.distance / 100) * 100;
+  return shown;
+}
 
 // Listings as one visitor sees them: seller names, each one's status for this
-// visitor (`deals` from dealsFor), and no contact details.
-async function listingsForVisitors(db, listings, deals = {}) {
-  return withStatus(await messages.withSellerNames(db, listings), deals).map(publicListing);
+// visitor (`deals` from dealsFor), and publicListing's rules.
+async function listingsForVisitors(db, listings, session, deals = {}) {
+  return withStatus(await messages.withSellerNames(db, listings), deals)
+    .map(listing => publicListing(listing, session.userId));
 }
 
 // --- Auth Middleware ---
@@ -520,7 +533,7 @@ router.get('/listings', async (req, res) => {
     const db = await getDB();
     const deals = await dealsFor(db, req.session);
     const listings = await findListings(db, forSale(visibleListings(req.session), deals), near);
-    res.json(await listingsForVisitors(db, listings, deals));
+    res.json(await listingsForVisitors(db, listings, req.session, deals));
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch listings' });
   }
@@ -535,7 +548,7 @@ router.get('/listings/search', async (req, res) => {
     const filter = searchFilter(forSale(visibleListings(req.session), deals), search);
     const { listings, total } = await searchListings(db, filter, search);
     res.json({
-      listings: await listingsForVisitors(db, listings, deals),
+      listings: await listingsForVisitors(db, listings, req.session, deals),
       total,
       page: search.page,
       pageSize: PAGE_SIZE,
@@ -553,7 +566,7 @@ router.get('/listings/:id', async (req, res) => {
       ...visibleListings(req.session),
     });
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    const [shown] = await listingsForVisitors(db, [listing], await dealsFor(db, req.session));
+    const [shown] = await listingsForVisitors(db, [listing], req.session, await dealsFor(db, req.session));
     res.json(shown);
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
@@ -620,7 +633,7 @@ router.put('/listings/:id', authenticate, async (req, res) => {
       { returnDocument: 'after' }
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
-    res.json(publicListing({ ...result, status: statusOf(result, {}) }));
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -641,7 +654,7 @@ router.put('/listings/:id/status', authenticate, async (req, res) => {
       { returnDocument: 'after' }
     );
     if (!result) return res.status(404).json({ error: 'Listing not found or not yours' });
-    res.json(publicListing({ ...result, status: statusOf(result, {}) }));
+    res.json(publicListing({ ...result, status: statusOf(result, {}) }, req.session.userId));
   } catch (err) {
     res.status(400).json({ error: 'Invalid listing ID' });
   }
@@ -688,8 +701,8 @@ router.get('/profile', authenticate, async (req, res) => {
     const { password, ...user } = req.user;
     res.json({
       user,
-      listings: withStatus(listings, {}).map(publicListing),
-      favorites: await listingsForVisitors(db, favorites, await dealsFor(db, req.session)),
+      listings: withStatus(listings, {}).map(l => publicListing(l, req.session.userId)),
+      favorites: await listingsForVisitors(db, favorites, req.session, await dealsFor(db, req.session)),
     });
   } catch (err) {
     res.status(500).json({ error: 'Could not load profile' });

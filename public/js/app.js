@@ -116,6 +116,9 @@ var GROUP_MAX_ZOOM = 16;
 // few listings nearest them, if any are within this distance. The server
 // finds those (?near on the listing routes).
 var NEAR_METERS = 5000;
+// Anyone but the seller sees a listing's point moved up to this far (the
+// server's SHIFT_MAX_METERS in lib/geo.js).
+var APPROX_METERS = 150;
 var NEAR_COUNT = 6;
 
 // Several listings too close to tell apart at this zoom: one pill with the
@@ -1437,7 +1440,8 @@ function listingDetailPage(params) {
               '</dl>' +
               (mine ? '' : '<p class="seller-note">Email and phone stay private: you talk in messages.</p>') +
               '<p class="detail-watchers"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> ' + watching + (watching === 1 ? ' person' : ' people') + ' watching</p>' +
-              (located ? '<div id="detailMap" class="detail-map"></div>' : '') +
+              (located ? '<div id="detailMap" class="detail-map"></div>' +
+                (l.approximate ? '<p class="detail-map-note">Approximate location: the item is somewhere in this circle.</p>' : '') : '') +
             '</aside></div>' +
             '<div class="detail-info">' +
               '<h2 class="detail-subhead">Description</h2>' +
@@ -1453,8 +1457,18 @@ function listingDetailPage(params) {
 
         if (located) {
           var map = baseMap('detailMap', { scrollWheelZoom: false });
-          map.setView([+l.latitude, +l.longitude], 14);
-          priceMarker(l).addTo(map);
+          if (l.approximate) {
+            // The point is moved up to APPROX_METERS from the real one, so the
+            // circle round it always holds the real spot. No pin: a pin would
+            // say "here" about a place that is not it.
+            map.setView([+l.latitude, +l.longitude], 15);
+            L.circle([+l.latitude, +l.longitude], {
+              radius: APPROX_METERS, color: '#D4483A', weight: 2, fillColor: '#FF6B5C', fillOpacity: 0.18, interactive: false,
+            }).addTo(map);
+          } else {
+            map.setView([+l.latitude, +l.longitude], 14);
+            priceMarker(l).addTo(map);
+          }
         }
 
         $$('.gallery-thumb').forEach(function(thumb) {
