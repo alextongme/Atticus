@@ -225,6 +225,17 @@ test('only the seller sees a listing\'s exact point; others get one 40 to 150 m 
   assert.ok(atShown.listings.some(sofa));
 });
 
+test('each saved listing gets its own random move, so the exact point does not give it away', () => {
+  const { withLocation, distanceMeters } = require('../lib/geo');
+  const at = { latitude: 40.7465, longitude: -74.0014 };
+  const [a, b] = [withLocation(at), withLocation(at)];
+  assert.notDeepEqual(a.approxLocation.coordinates, b.approxLocation.coordinates);
+  for (const { approxLocation } of [a, b]) {
+    const off = distanceMeters([at.longitude, at.latitude], approxLocation.coordinates);
+    assert.ok(off >= 39 && off <= 151, `moved ${off} m`);
+  }
+});
+
 test('search matches the description as well as the title', async () => {
   // "Knopf" is only in the 1966 cookbook's description.
   const { listings } = await searchFor('q=knopf');
@@ -1025,4 +1036,28 @@ test('removing a favorite that is not there changes nothing', async () => {
 
   assert.equal((await user.request('DELETE', `/api/favorites/${new ObjectId()}`)).status, 204);
   assert.deepEqual((await user.request('GET', '/api/me')).body.favoriteListings, [id]);
+});
+
+// --- Limits on writing ---
+
+test('one address may post 20 listings an hour and save or unsave 120 times in 15 minutes', async () => {
+  const { request } = await signedInUser();
+  for (let i = 0; i < 20; i++) await createListing(request, { title: `Lamp ${i}` });
+  const listing = await request('POST', '/api/listings', { title: 'One too many', price: '5' });
+  assert.equal(listing.status, 429);
+  assert.match(listing.body.error, /a lot of listings/);
+  assert.ok(Number(listing.headers.get('retry-after')) > 0);
+
+  const { listings } = (await request('GET', '/api/listings/search?q=chesterfield')).body;
+  const path = `/api/favorites/${listings[0]._id}`;
+  for (let i = 0; i < 60; i++) {
+    assert.equal((await request('POST', path)).status, 204);
+    assert.equal((await request('DELETE', path)).status, 204);
+  }
+  assert.equal((await request('POST', path)).status, 429);
+
+  // Another address is not held back.
+  const other = await signedInUser();
+  await createListing(other.request);
+  assert.equal((await other.request('POST', path)).status, 204);
 });
