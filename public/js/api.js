@@ -62,6 +62,7 @@ const API = {
   getConversations()      { return this.request('/api/conversations'); },
   unreadCount()           { return this.request('/api/conversations/unread'); },
   getConversation(id)     { return this.request('/api/conversations/' + id); },
+  offerOnListing(listingId, amount) { return this.request('/api/listings/' + listingId + '/offers', { method: 'POST', body: JSON.stringify({ amount }) }); },
   messageSeller(listingId, body) { return this.request('/api/listings/' + listingId + '/messages', { method: 'POST', body: JSON.stringify({ body }) }); },
   sendMessage(id, body)   { return this.request('/api/conversations/' + id + '/messages', { method: 'POST', body: JSON.stringify({ body }) }); },
   makeOffer(id, amount)   { return this.request('/api/conversations/' + id + '/offers', { method: 'POST', body: JSON.stringify({ amount }) }); },

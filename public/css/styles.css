@@ -1343,6 +1343,10 @@ h3 { font-size: 1.05rem; }
 .ask-seller .form-label { margin-bottom: 0; }
 .ask-seller .form-textarea { min-height: 84px; }
 .ask-own { color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem; }
+.ask-offer { margin: 1rem 0 0.75rem; }
+.ask-offer-row { display: flex; gap: 0.5rem; }
+.ask-offer-row .input-prefix { flex: 1; min-width: 0; }
+.ask-offer-row .btn { flex: none; }
 
 .inbox-page, .thread-page { padding-top: 1.5rem; padding-bottom: 4rem; }
 .inbox-page h1 { margin-bottom: 1.25rem; }

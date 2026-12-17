@@ -306,3 +306,39 @@ test('only the seller sets a status, and only to sold or available', async () =>
   assert.equal((await client()('PUT', `/api/listings/${seed._id}/status`, { status: 'sold' })).status, 401);
   assert.equal((await request('PUT', '/api/listings/not-an-id/status', { status: 'sold' })).status, 400);
 });
+
+// --- Offers straight from a listing ---
+
+test('an offer from the listing starts the conversation, and the seller answers it', async () => {
+  const request = await signedInUser();
+  const listing = await sampleListing(request, 'MacBook');
+
+  const low = await request('POST', `/api/listings/${listing._id}/offers`, { amount: 200 });
+  assert.equal(low.status, 201);
+  assert.equal(low.body.role, 'buyer');
+  assert.equal(low.body.messages[0].kind, 'offer');
+  assert.equal(low.body.messages[0].mine, true);
+  assert.equal(last(low.body).kind, 'offer'); // a counter-offer
+  assert.equal(last(low.body).mine, false);
+
+  // A second offer goes into the same conversation, and a fair one is taken.
+  const fair = await request('POST', `/api/listings/${listing._id}/offers`, { amount: listing.price });
+  assert.equal(fair.body._id, low.body._id);
+  assert.equal(fair.body.agreedPrice, listing.price);
+  assert.equal((await request('GET', '/api/conversations')).body.length, 1);
+  assert.equal((await request('POST', `/api/listings/${listing._id}/offers`, { amount: 10 })).status, 409);
+});
+
+test('an offer from the listing needs a price, a session, someone else\'s listing and one not sold', async () => {
+  const request = await signedInUser();
+  const listing = await sampleListing(request, 'Chesterfield');
+  for (const amount of [0, -1, 'abc', null]) {
+    assert.equal((await request('POST', `/api/listings/${listing._id}/offers`, { amount })).status, 400);
+  }
+  assert.equal((await client()('POST', `/api/listings/${listing._id}/offers`, { amount: 500 })).status, 401);
+  assert.equal((await request('POST', '/api/listings/not-an-id/offers', { amount: 5 })).status, 404);
+
+  const { request: demo } = await demoUser();
+  const chairs = (await demo('GET', '/api/profile')).body.listings.find(l => /Armchairs/.test(l.title));
+  assert.equal((await demo('POST', `/api/listings/${chairs._id}/offers`, { amount: 5 })).status, 400);
+});

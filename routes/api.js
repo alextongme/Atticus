@@ -804,6 +804,35 @@ router.post('/listings/:id/messages', authenticate, async (req, res) => {
   }
 });
 
+// Make an offer straight from a listing: starts the conversation with the
+// offer in it (or adds it to the one already open), and the seller answers.
+router.post('/listings/:id/offers', authenticate, async (req, res) => {
+  try {
+    const amount = messages.readAmount(req.body.amount);
+    if (amount === null) return res.status(400).json({ error: 'Offer a price above $0' });
+    const db = await getDB();
+    let listing;
+    try {
+      listing = await db.collection('listings').findOne({
+        _id: new ObjectId(req.params.id),
+        ...visibleListings(req.session),
+      });
+    } catch (err) { listing = null; }
+    if (!listing) return res.status(404).json({ error: 'Listing not found' });
+    const me = String(req.user._id);
+    if (listing.sellerId === me) return res.status(400).json({ error: 'This is your own listing' });
+    if (statusOf(listing, await dealsFor(db, req.session)) === 'sold') {
+      return res.status(409).json({ error: 'This listing has sold' });
+    }
+    const conv = await messages.conversationFor(db, req.user, listing);
+    const result = await messages.makeOffer(db, conv, me, amount);
+    if (result.error) return res.status(result.status || 400).json({ error: result.error });
+    res.status(201).json(await messages.threadView(db, conv, me));
+  } catch (err) {
+    res.status(500).json({ error: 'Could not send offer' });
+  }
+});
+
 // Every route below works on one of the visitor's own conversations.
 async function loadConversation(req, res, next) {
   try {

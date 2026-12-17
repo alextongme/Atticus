@@ -239,6 +239,11 @@ two minutes.
 `POST /api/listings/:id/offers`, which starts the conversation with the offer. It powers the home page
 banner's receipt and a "Make an offer" button on the listing page. Signed-out visitors are sent to log in
 and brought back.
+*Done 2026-12-17.* A second offer on the same listing goes into the conversation already open. The listing
+page has a small "Make an offer" form under the message box (hidden once a price is agreed). Signed in,
+the home banner's receipt sends the offer and opens the conversation; signed out, it goes to log in and
+comes back to the listing with the amount filled in, ready to send. Log in and sign up now carry
+`?next=` for any page that needs an account.
 
 **2.8 Limits on writing.** Only sign-in is rate limited today. Add limits for posting listings, messages,
 offers and favorites with the existing `lib/rateLimit.js`.

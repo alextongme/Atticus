@@ -309,10 +309,24 @@ function confirmDialog(message, confirmLabel) {
 // What to call a person in a sentence: their first name.
 function firstName(name) { return String(name || '').split(' ')[0]; }
 
+// Log in, then come back to `next` (a path in this app, like /listing/abc).
+function loginPath(next) { return '/login?next=' + encodeURIComponent(next); }
+
+// Where to go after logging in: the page that sent the person, if it is one
+// of ours, else browse.
+function nextPath(query) {
+  var next = query && query.next;
+  return typeof next === 'string' && /^\/(?![\/\\])/.test(next) ? next : '/browse';
+}
+
 function requireAuth(fn) {
   return function() {
     var args = arguments;
-    if (!state.user) { showToast('Please log in first', 'error'); router.navigate('/login'); return; }
+    if (!state.user) {
+      showToast('Please log in first', 'error');
+      router.navigate(loginPath(location.hash.slice(1) || '/'));
+      return;
+    }
     fn.apply(null, args);
   };
 }
@@ -787,10 +801,24 @@ function homePage() {
       var featured = offerListing(latest);
       if (featured) {
         $('#offerSlot').outerHTML = '<section class="home-offer" aria-labelledby="offerTitle">' + offerBanner(featured) + '</section>';
-        $('#offerForm').addEventListener('submit', function(e) {
+        // Signed in, the offer goes straight to the seller and opens the
+        // conversation. Signed out, it waits on the listing page, filled in,
+        // for after logging in.
+        $('#offerForm').addEventListener('submit', async function(e) {
           e.preventDefault();
-          var amount = this.amount.value.replace(/[$,\s]/g, '');
-          router.navigate('/listing/' + this.dataset.id + (amount ? '?offer=' + encodeURIComponent(amount) : ''));
+          var amount = priceParam(this.amount.value.replace(/[$,\s]/g, ''));
+          var listingPath = '/listing/' + this.dataset.id + (amount ? '?offer=' + encodeURIComponent(amount) : '');
+          if (!state.user) { router.navigate(loginPath(listingPath)); return; }
+          if (!amount) { router.navigate(listingPath); return; }
+          var btn = this.querySelector('[type="submit"]');
+          btn.disabled = true; btn.textContent = 'SENDING...';
+          try {
+            var thread = await API.offerOnListing(this.dataset.id, amount);
+            router.navigate('/messages/' + thread._id);
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.disabled = false; btn.textContent = 'SEND OFFER';
+          }
         });
       }
 
@@ -808,7 +836,9 @@ function homePage() {
   );
 }
 
-function loginPage() {
+function loginPage(params, query) {
+  var next = nextPath(query);
+  var carry = query && query.next ? '?next=' + encodeURIComponent(next) : '';
   render(
     '<div class="page auth-page">' +
       '<div class="auth-sheet paper"><div class="auth-card folded">' +
@@ -828,7 +858,7 @@ function loginPage() {
           '<button class="btn btn-coral" type="submit" style="width:100%">Log In</button>' +
         '</form>' +
         '<button class="btn btn-outline btn-sm" id="loginDemo" style="width:100%;margin-top:0.75rem">Try Demo Account</button>' +
-        '<p class="auth-footer">Don\'t have an account? <a href="#/signup">Sign up</a></p>' +
+        '<p class="auth-footer">Don\'t have an account? <a href="#/signup' + carry + '">Sign up</a></p>' +
       '</div></div>' +
     '</div>',
     function() {
@@ -837,7 +867,7 @@ function loginPage() {
         try {
           state.user = await API.demo();
           showToast('Welcome, ' + firstName(state.user.name || state.user.username) + '!');
-          router.navigate('/browse');
+          router.navigate(next);
         } catch (err) { showToast(err.message, 'error'); this.textContent = 'Try Demo Account'; this.disabled = false; }
       });
       $('#loginForm').addEventListener('submit', async function(e) {
@@ -847,7 +877,7 @@ function loginPage() {
         try {
           state.user = await API.login(this.username.value, this.password.value);
           showToast('Welcome back, ' + state.user.username + '!');
-          router.navigate('/browse');
+          router.navigate(next);
         } catch (err) {
           var el = $('#authError'); el.textContent = err.message; el.classList.add('show');
           btn.textContent = 'Log In'; btn.disabled = false;
@@ -857,7 +887,8 @@ function loginPage() {
   );
 }
 
-function signupPage() {
+function signupPage(params, query) {
+  var carry = query && query.next ? '?next=' + encodeURIComponent(nextPath(query)) : '';
   render(
     '<div class="page auth-page">' +
       '<div class="auth-sheet paper"><div class="auth-card folded">' +
@@ -878,7 +909,7 @@ function signupPage() {
             '<input class="form-input" id="signupPassword" name="password" type="password" placeholder="At least 8 characters" required minlength="8" maxlength="72"></div>' +
           '<button class="btn btn-coral" type="submit" style="width:100%">Create Account</button>' +
         '</form>' +
-        '<p class="auth-footer">Already have an account? <a href="#/login">Log in</a></p>' +
+        '<p class="auth-footer">Already have an account? <a href="#/login' + carry + '">Log in</a></p>' +
       '</div></div>' +
     '</div>',
     function() {
@@ -892,7 +923,7 @@ function signupPage() {
             email: this.email.value, tel: this.tel.value, password: this.password.value,
           });
           showToast('Account created! Please log in.');
-          router.navigate('/login');
+          router.navigate('/login' + carry);
         } catch (err) {
           var el = $('#authError'); el.textContent = err.message; el.classList.add('show');
           btn.textContent = 'Create Account'; btn.disabled = false;
@@ -1386,7 +1417,8 @@ function photoCreditHtml(c) {
     (c.changes ? ' · ' + escapeHtml(c.changes) : '');
 }
 
-function listingDetailPage(params) {
+function listingDetailPage(params, query) {
+  var preset = priceParam(query && query.offer);
   render(
     '<div class="page">' + navbar() +
       '<section class="detail-page"><div class="container" id="detail" aria-busy="true">' + skeletonDetail() + '</div></section>' +
@@ -1415,12 +1447,22 @@ function listingDetailPage(params) {
             ? '<p class="ask-own">This has sold. Anything you said to the seller is still in <a href="#/messages">Messages</a>.</p>' +
               '<a href="#/browse" class="btn btn-outline btn-block">Browse what is for sale</a>'
           : !state.user
-            ? '<a href="#/login" class="btn btn-coral btn-block">Log in to message or save</a>'
+            ? '<a href="#' + loginPath('/listing/' + l._id + (preset ? '?offer=' + preset : '')) + '" class="btn btn-coral btn-block">Log in to message, offer or save</a>'
             : '<form class="ask-seller" id="askForm">' +
                 '<label class="form-label" for="askBody">Message ' + escapeHtml(firstName(sellerName)) + '</label>' +
                 '<textarea class="form-input form-textarea" id="askBody" name="body" rows="3" maxlength="1000" required>Hi! Is this still available?</textarea>' +
                 '<button class="btn btn-coral btn-block" type="submit">Send message</button>' +
               '</form>' +
+              (l.status === 'pending' ? '' :
+                '<form class="ask-offer" id="offerAsk">' +
+                  '<label class="form-label" for="offerAskAmount">Make an offer</label>' +
+                  '<div class="ask-offer-row">' +
+                    '<div class="input-prefix"><span class="input-prefix-sign" aria-hidden="true">$</span>' +
+                      '<input class="form-input" id="offerAskAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required ' +
+                        'placeholder="' + escapeHtml(String(l.price)) + '" value="' + escapeHtml(preset) + '"></div>' +
+                    '<button class="btn btn-outline" type="submit">Send offer</button>' +
+                  '</div>' +
+                '</form>') +
               '<button class="btn btn-outline btn-block" id="favBtn"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg> Save</button>';
 
         $('#detail').innerHTML =
@@ -1479,6 +1521,27 @@ function listingDetailPage(params) {
             if (credit) credit.innerHTML = photoCreditHtml((l.photoCredits || [])[+thumb.dataset.index]);
           });
         });
+
+        var offerAsk = $('#offerAsk');
+        if (offerAsk) {
+          offerAsk.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            var btn = this.querySelector('button[type="submit"]');
+            btn.disabled = true; btn.textContent = 'Sending...';
+            try {
+              var thread = await API.offerOnListing(l._id, this.amount.value);
+              router.navigate('/messages/' + thread._id);
+            } catch (err) {
+              showToast(err.message, 'error');
+              btn.disabled = false; btn.textContent = 'Send offer';
+            }
+          });
+          // From the home page's offer: the amount is filled in, ready to send.
+          if (preset) {
+            offerAsk.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            offerAsk.amount.focus({ preventScroll: true });
+          }
+        }
 
         var askForm = $('#askForm');
         if (askForm) {
