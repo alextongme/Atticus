@@ -217,6 +217,12 @@ listings sit across New York.
 - Cards and the listing page show "6 min walk · Chelsea".
 - The location button in the header opens a radius choice (1, 3, 5, 10 miles, anywhere), remembered in the
   browser.
+*Done 2026-12-17.* 84 neighbourhoods across the five boroughs, centres approximate; past 3 km from every
+centre a listing has no name. Every listing answer carries `neighborhood`, worked out from the exact point
+(so 2.6's shifted point won't move it). My calls: with no name the card falls back to the category, not
+"Near you" (which says nothing on a card when the walk time is unknown); the radius centres on New York
+when the location is unknown, and the map draws the circle being searched. The listing page shows the
+walk only if location is already allowed, like the home page.
 
 **2.6 Approximate location.** Today the API gives every listing's exact point to anyone. The server sends
 other people a point shifted by up to about 150 m, the same shift every time for one listing, and the

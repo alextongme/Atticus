@@ -292,19 +292,49 @@ h3 { font-size: 1.05rem; }
 }
 .nav-search-input:focus { outline: none; }
 .nav-search-input::placeholder { color: var(--muted); opacity: 1; }
+.nav-area-wrap { position: relative; flex: none; height: 100%; }
 .nav-area {
-  flex: none;
   height: 100%;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0 0.9rem;
+  border: 0;
   border-left: 1.5px solid var(--field-edge);
+  background: transparent;
   color: var(--ink);
+  font-family: var(--font);
   font-size: 0.88rem;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
 }
+/* The distance choice: a white sheet under the area button. */
+.radius-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -1.5px;
+  z-index: 1100;
+  width: 15rem;
+  padding: 0.9rem;
+  background: var(--white);
+  box-shadow: var(--shadow-float);
+}
+.radius-title { margin-bottom: 0.6rem; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.radius-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.radius-choices button {
+  height: 40px;
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.radius-choices button:last-child { grid-column: 1 / -1; }
+.radius-choices button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.radius-choices button[aria-pressed="false"]:focus-visible { border-color: var(--ink); }
 .nav-area svg { color: var(--coral-dark); }
 .nav-area:focus-visible { outline-offset: -3px; }
 
@@ -1015,6 +1045,9 @@ h3 { font-size: 1.05rem; }
   line-height: 1.12;
   margin-bottom: 0.6rem;
 }
+.detail-place { display: flex; align-items: center; gap: 0.35rem; margin: -0.75rem 0 1.25rem; font-size: 0.9rem; color: var(--muted); }
+.detail-place[hidden] { display: none; }
+.detail-place svg { flex: none; color: var(--coral-dark); }
 .detail-price { margin-bottom: 1.25rem; font-size: 2rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 .btn-block { width: 100%; }
 
@@ -1598,6 +1631,7 @@ a:focus-visible { color: var(--coral-ink); }
   .thread-listing:hover, .pay-choice:hover { border-color: var(--ink); }
   .nav-links a:not(.active):hover { color: var(--ink); background: var(--paper-dark); }
   .nav-area:hover { color: var(--ink); background: var(--white); }
+  .radius-choices button[aria-pressed="false"]:hover { border-color: var(--ink); }
   .cat-bar a:not([aria-current]):hover { color: var(--ink); background: var(--paper); }
   .cat-bar a[aria-current]:hover { color: var(--white); }
   .site-footer a:hover { color: var(--coral); }

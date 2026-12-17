@@ -330,8 +330,9 @@ function navbar(active, cat) {
       '<label class="visually-hidden" for="navSearch">Search listings</label>' +
       '<svg class="nav-search-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
       '<input class="nav-search-input" id="navSearch" name="q" type="text" placeholder="Search for sale near you">' +
-      // Every sample listing is in New York, so that is the area, and it opens the map.
-      '<a class="nav-area" href="#/browse">' + PIN_ICON + '<span class="nav-area-name">New York</span></a>' +
+      // Every sample listing is in New York, so that is the area. It opens the
+      // choice of how far from you to look, which browse and search follow.
+      radiusControl() +
     '</form>' +
     '<a href="#/sell" class="btn btn-coral nav-sell folded"' + (active === 'sell' ? ' aria-current="page"' : '') + '>' +
       '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Sell</a>' +
@@ -353,6 +354,83 @@ function categoryBar(cat) {
       (cat === it[0] ? ' aria-current="page"' : '') + '>' + escapeHtml(it[1]) + '</a></li>';
   }).join('') + '</ul></nav>';
 }
+
+// --- How far to look ---
+// 1, 3, 5 or 10 miles from the person (New York's centre if their location is
+// unknown), or anywhere. Kept in the browser.
+var METERS_PER_MILE = 1609.344;
+var RADII = [1, 3, 5, 10];
+var RADIUS_KEY = 'atticus-radius';
+
+function readRadius() {
+  try {
+    var r = Number(localStorage.getItem(RADIUS_KEY));
+    return RADII.indexOf(r) >= 0 ? r : 0;
+  } catch (e) { return 0; }
+}
+
+function saveRadius(r) {
+  try {
+    if (r) localStorage.setItem(RADIUS_KEY, String(r));
+    else localStorage.removeItem(RADIUS_KEY);
+  } catch (e) { /* private mode: the choice lasts for this page only */ }
+}
+
+function radiusLabel(r) { return r ? 'Within ' + r + ' mi' : 'New York'; }
+
+function radiusControl() {
+  var current = readRadius();
+  return '<div class="nav-area-wrap">' +
+    '<button type="button" class="nav-area" aria-expanded="false" aria-controls="radiusMenu">' + PIN_ICON +
+      '<span class="visually-hidden">How far to look: </span><span class="nav-area-name">' + radiusLabel(current) + '</span></button>' +
+    '<div class="radius-menu" id="radiusMenu" hidden>' +
+      '<p class="radius-title" id="radiusTitle">How far to look</p>' +
+      '<div class="radius-choices" role="group" aria-labelledby="radiusTitle">' +
+        RADII.concat(0).map(function(r) {
+          return '<button type="button" data-radius="' + r + '" aria-pressed="' + (r === current) + '">' +
+            (r ? r + (r === 1 ? ' mile' : ' miles') : 'Anywhere') + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function setRadiusMenu(open, returnFocus) {
+  var menu = $('#radiusMenu');
+  var button = $('.nav-area');
+  if (!menu || !button) return;
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) (menu.querySelector('[aria-pressed="true"]') || menu.querySelector('button')).focus();
+  else if (returnFocus) button.focus();
+}
+
+// A new distance reloads browse or search where they are; from any other
+// page it opens browse.
+function chooseRadius(r) {
+  saveRadius(r);
+  setRadiusMenu(false);
+  var path = (location.hash.slice(1) || '/').split('?')[0];
+  if (path === '/browse' || path === '/search') router.resolve();
+  else router.navigate('/browse');
+}
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest) return;
+  if (e.target.closest('.nav-area')) { setRadiusMenu($('#radiusMenu').hidden); return; }
+  var pick = e.target.closest('[data-radius]');
+  if (pick) { chooseRadius(Number(pick.dataset.radius)); return; }
+  var menu = $('#radiusMenu');
+  if (menu && !menu.hidden && !e.target.closest('.radius-menu')) setRadiusMenu(false);
+});
+document.addEventListener('keydown', function(e) {
+  var menu = $('#radiusMenu');
+  if (e.key === 'Escape' && menu && !menu.hidden) setRadiusMenu(false, true);
+});
+document.addEventListener('focusout', function(e) {
+  var wrap = e.target.closest && e.target.closest('.nav-area-wrap');
+  if (wrap && !wrap.contains(e.relatedTarget) && $('#radiusMenu') && !$('#radiusMenu').hidden) setRadiusMenu(false);
+});
 
 // The navbar's menu button and search box. Every page draws its own navbar,
 // so the listeners sit on the document; the Content Security Policy allows no
@@ -378,6 +456,10 @@ function emptyState(text, actionHtml) {
 var NO_IMAGE_ICON = '<svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
 
 function categoryLabel(key) { return CATEGORIES[key] || key || 'Other'; }
+
+// Where a listing is: its neighbourhood, or its category when it has none
+// (outside New York, or no location).
+function placeLabel(l) { return l.neighborhood || categoryLabel(l.category); }
 
 // A save is kept on the person (favoriteListings). Sample listings never record
 // who saved them, so their favoriteUsers cannot say.
@@ -414,7 +496,7 @@ function listingCard(l) {
           '</button>' +
         '</div>' +
         '<h3 class="card-title"><a href="#/listing/' + l._id + '" class="card-link">' + escapeHtml(l.title) + '</a></h3>' +
-        '<p class="card-meta">' + escapeHtml(categoryLabel(l.category)) + '</p>' +
+        '<p class="card-meta">' + escapeHtml(placeLabel(l)) + '</p>' +
       '</div>' +
     '</div>' +
   '</article>';
@@ -477,7 +559,7 @@ function showWalks(root, listings, loc) {
     if (!walk) return;
     // A listing can sit in more than one row (the home page).
     root.querySelectorAll('[data-id="' + l._id + '"] .card-meta').forEach(function(meta) {
-      meta.textContent = walk + ' \u00b7 ' + categoryLabel(l.category);
+      meta.textContent = walk + ' \u00b7 ' + placeLabel(l);
     });
   });
 }
@@ -604,7 +686,7 @@ function offerBanner(l) {
       '<p class="offer-banner-kicker">Open to offers</p>' +
       '<h2 id="offerTitle">Make an offer</h2>' +
       '<a class="offer-banner-title" href="#/listing/' + l._id + '">' + escapeHtml(l.title) + '</a>' +
-      '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(categoryLabel(l.category)) + '</p>' +
+      '<p class="offer-banner-meta" data-walk-for="' + l._id + '">' + escapeHtml(placeLabel(l)) + '</p>' +
       '<p class="offer-banner-note">The seller is open to less than the asking price. Name your number and they can say yes, pass, or meet you in the middle.</p>' +
     '</div>' +
     '<form class="receipt" id="offerForm" data-id="' + l._id + '" novalidate>' +
@@ -715,7 +797,7 @@ function homePage() {
       if (featured && hasCoords(featured)) {
         var walk = walkText(metersBetween(loc, { lat: Number(featured.latitude), lng: Number(featured.longitude) }));
         if (walk) {
-          $('[data-walk-for]').textContent = walk + ' \u00b7 ' + categoryLabel(featured.category);
+          $('[data-walk-for]').textContent = walk + ' \u00b7 ' + placeLabel(featured);
           $('[data-pickup-for]').textContent = 'PICK UP: ' + walk.toUpperCase();
         }
       }
@@ -925,6 +1007,8 @@ function resultsPage(opts) {
       var page = 1;
       var loc = null;    // the person's location, once known
       var request = 0;   // the newest load; an older answer that comes late is dropped
+      var radius = readRadius(); // miles, or 0 for anywhere
+      var radiusCircle = null;
       var locating = getLocation();
 
       // Any move the person makes (a drag, a zoom, a pill) stops the location
@@ -936,7 +1020,9 @@ function resultsPage(opts) {
 
       function searchParams(extra) {
         var p = { q: opts.q, category: f.cat, condition: f.condition, min: f.min, max: f.max, sort: f.sort, page: page };
-        if (f.sort === 'nearest') p.near = { lat: loc.lat, lng: loc.lng };
+        if (f.sort === 'nearest' || radius) {
+          p.near = { lat: loc.lat, lng: loc.lng, within: radius ? Math.round(radius * METERS_PER_MILE) : undefined };
+        }
         for (var k in extra) p[k] = extra[k];
         return p;
       }
@@ -1010,7 +1096,17 @@ function resultsPage(opts) {
       }
 
       function showTitle() {
-        title.textContent = opts.title(total, f.cat ? categoryLabel(f.cat) : '');
+        title.textContent = opts.title(total, f.cat ? categoryLabel(f.cat) : '') +
+          (radius ? ' within ' + radius + (radius === 1 ? ' mile' : ' miles') : '');
+      }
+
+      // The distance being searched, drawn on the map round its centre.
+      function showRadius() {
+        if (!radius || !loc || radiusCircle) return;
+        radiusCircle = L.circle([loc.lat, loc.lng], {
+          radius: radius * METERS_PER_MILE, color: '#1A2748', weight: 1.5, dashArray: '6 6',
+          fill: true, fillColor: '#1A2748', fillOpacity: 0.04, interactive: false,
+        }).addTo(map);
       }
 
       function showMore() {
@@ -1031,7 +1127,7 @@ function resultsPage(opts) {
         more.innerHTML = '';
         var res;
         try {
-          if (f.sort === 'nearest' && !loc) loc = await locating;
+          if ((f.sort === 'nearest' || radius) && !loc) loc = await locating;
           res = await API.searchListings(searchParams());
         } catch (err) {
           if (mine !== request) return;
@@ -1042,14 +1138,26 @@ function resultsPage(opts) {
         if (mine !== request || currentMap !== map) return;
         loaded = res.listings;
         total = res.total;
+        var clearButton = filtersSet(f) ? '<button type="button" class="btn btn-outline" id="clearFilters">Clear filters</button>' : '';
         grid.innerHTML = loaded.length
           ? loaded.map(listingCard).join('')
-          : filtersSet(f)
-            ? emptyState('Nothing here matches these filters.', '<button type="button" class="btn btn-outline" id="clearFilters">Clear filters</button>')
-            : opts.emptyHtml;
+          : radius
+            ? emptyState('Nothing ' + (filtersSet(f) ? 'that matches these filters ' : '') + 'within ' + radius +
+                (radius === 1 ? ' mile' : ' miles') + '.', '<button type="button" class="btn btn-coral" id="widenRadius">Look anywhere</button>' + clearButton)
+            : filtersSet(f)
+              ? emptyState('Nothing here matches these filters.', clearButton)
+              : opts.emptyHtml;
         grid.removeAttribute('aria-busy');
         resetMarkers(loaded);
-        fit(function() { fitToMarkers(map, Object.keys(markers).map(function(id) { return markers[id]; })); });
+        fit(function() {
+          if (radius && loc) {
+            var area = L.latLng(loc.lat, loc.lng).toBounds(2 * radius * METERS_PER_MILE);
+            map.fitBounds(area, { padding: [24, 24], animate: false });
+          } else {
+            fitToMarkers(map, Object.keys(markers).map(function(id) { return markers[id]; }));
+          }
+        });
+        showRadius();
         regroup();
         showTitle();
         showMore();
@@ -1116,6 +1224,7 @@ function resultsPage(opts) {
       form.addEventListener('submit', function(e) { e.preventDefault(); readForm(); apply(); });
 
       grid.addEventListener('click', function(e) {
+        if (e.target.closest('#widenRadius')) { chooseRadius(0); return; }
         if (!e.target.closest('#clearFilters')) return;
         f.cat = ''; f.condition = ''; f.min = ''; f.max = '';
         form.reset();
@@ -1189,7 +1298,8 @@ function resultsPage(opts) {
         L.circleMarker([where.lat, where.lng], {
           radius: 6, weight: 2, color: '#FFFFFF', fillColor: '#2F6BF0', fillOpacity: 1, interactive: false,
         }).addTo(map);
-        if (moved) return;
+        // With a distance set, the map already shows its circle round them.
+        if (moved || radius) return;
         if (!Object.keys(markers).length) { fit(function() { map.setView([where.lat, where.lng], 12); }); return; }
         return API.searchListings(searchParams({
           near: { lat: where.lat, lng: where.lng, within: NEAR_METERS }, sort: 'nearest', page: 1,
@@ -1319,6 +1429,8 @@ function listingDetailPage(params) {
                 (CONDITIONS[l.condition] ? ' &middot; ' + CONDITIONS[l.condition] : '') + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
               '<p class="detail-price">' + escapeHtml(formatPrice(l.price)) + statusBadge(l) + '</p>' +
+              '<p class="detail-place" id="detailPlace"' + (l.neighborhood ? '' : ' hidden') + '>' + PIN_ICON +
+                '<span>' + escapeHtml(l.neighborhood || '') + '</span></p>' +
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
@@ -1367,6 +1479,18 @@ function listingDetailPage(params) {
               showToast(err.message, 'error');
               btn.disabled = false; btn.textContent = 'Send message';
             }
+          });
+        }
+
+        // Walk time, only if the location is already allowed: this page never asks.
+        if (located) {
+          knownLocation().then(function(loc) {
+            var place = $('#detailPlace');
+            if (!loc || !place) return;
+            var walk = walkText(metersBetween(loc, { lat: Number(l.latitude), lng: Number(l.longitude) }));
+            if (!walk) return;
+            place.querySelector('span').textContent = walk + (l.neighborhood ? ' \u00b7 ' + l.neighborhood : '');
+            place.hidden = false;
           });
         }
 

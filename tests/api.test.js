@@ -173,6 +173,19 @@ test('a bad ?near, ?within or ?limit is refused', async () => {
 
 const searchFor = async query => (await client()('GET', '/api/listings/search?' + query)).body;
 
+test('every listing answer names its neighbourhood, or null without one', async () => {
+  const { listings } = await searchFor('q=chesterfield');
+  assert.equal(listings[0].neighborhood, 'Williamsburg');
+
+  const { request } = await signedInUser();
+  const nowhere = await createListing(request, { title: 'Lamp with no place' });
+  const boston = await createListing(request, { title: 'Boston lamp', latitude: 42.36, longitude: -71.06 });
+  assert.equal((await request('GET', `/api/listings/${nowhere}`)).body.neighborhood, null);
+  assert.equal((await request('GET', `/api/listings/${boston}`)).body.neighborhood, null);
+  const mine = (await request('GET', '/api/profile')).body.listings;
+  assert.ok(mine.every(l => 'neighborhood' in l));
+});
+
 test('search matches the description as well as the title', async () => {
   // "Knopf" is only in the 1966 cookbook's description.
   const { listings } = await searchFor('q=knopf');

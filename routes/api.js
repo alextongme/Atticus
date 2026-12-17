@@ -12,6 +12,7 @@ const { toPoint, withLocation } = require('../lib/geo');
 const { rateLimit } = require('../lib/rateLimit');
 const { dealsFor, statusOf, withStatus, forSale } = require('../lib/listingStatus');
 const { CATEGORIES, CONDITIONS } = require('../lib/catalog');
+const { neighborhoodOf } = require('../lib/neighborhoods');
 
 const SALT_ROUNDS = 10;
 
@@ -324,8 +325,12 @@ async function searchListings(db, filter, search) {
 // --- What a listing shows ---
 // A seller's email and phone stay on their account: buyers reach them through
 // messages. Listings stopped copying them on 2026-12-17; this also hides them
-// on any older row still holding them.
-const publicListing = ({ email, tel, ...listing }) => listing;
+// on any older row still holding them. Every listing says which New York
+// neighbourhood it is in (null outside the table in lib/neighborhoods.js).
+const publicListing = ({ email, tel, ...listing }) => ({
+  ...listing,
+  neighborhood: neighborhoodOf(listing.latitude, listing.longitude),
+});
 
 // Listings as one visitor sees them: seller names, each one's status for this
 // visitor (`deals` from dealsFor), and no contact details.
