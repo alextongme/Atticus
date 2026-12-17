@@ -1,8 +1,9 @@
-# BarGain: the Crease look, and the features a real marketplace has
+# Atticus (was BarGain): the Crease look, and the features a real marketplace has
 
 Written 2026-12-17. Alex picked the Crease (origami) direction and approved the home page mockup
 ("this looks good"). This is the plan for putting it into the real app, plus the features that make the
-app behave like a real marketplace.
+app behave like a real marketplace. The same day he renamed the app **Atticus**; "Crease" is now only the
+name of the look. The mockup files still say "Crease" in the logo: read that as "Atticus".
 
 - Mockup to build from: `docs/visual-directions/CreaseHome.dc.html` (canvas:
   https://claude.ai/artifact/1hbEFJv2NFW9ruWuBDF6zp#artboard-CreaseHome)
@@ -16,19 +17,30 @@ app behave like a real marketplace.
 - It must read as a real marketplace (OfferUp is the comparison). Other brands are inspiration only.
 - The home page mockup with the rendered origami hero looks good.
 - The plan should include features that make the app more robust and realistic.
+- The app is renamed **Atticus**, and Crease stays as the look. He did not love the ten names on the canvas,
+  proposed "what about atticus", and said "ok do it" to "Atticus as the name and Crease as the look".
 
 ## Open: my leans, not Alex's calls
 
 | Question | Lean | Why |
 |---|---|---|
-| Rename the app to "Crease"? | Keep the name BarGain, use the Crease look | The domain, repo, README and the alextong.me case study all say BarGain. A rename adds work and no feature. |
-| Which features? | Everything in Part 2 above the cut line | Each is something every real marketplace has and BarGain lacks. |
+| When do the address, the GitHub repo and the alextong.me card change name? | Together, in step 1.8, when the new look goes live | The name inside the app changes as each step rewrites its page. The outside names flip in one go so the card never says one name while the site says another. |
+| New address | `atticus.alextong.me`, with `bargain.alextong.me` redirecting to it | Google did not know the site on 2026-12-12 (alextong.me SEO snapshot), so no ranking is lost. |
+| Hidden names: database `bargain`, the Render service, the package name, the session secret fallback, the test database | Leave them | Nobody sees them, and a new database name could point the app at an empty database. |
+| Which features? | Everything in Part 2 above the cut line | Each is something every real marketplace has and the app lacks. |
 | Hero art | Keep the drawn SVG hero for now | Alex approved it. See the Odysseus note in step 1.4. |
 | Font | Sora + Space Mono, as in the mockup | Alex approved the mockup. Note: the app used Sora before 2026-12-11 and moved off it. |
 
-## Part 1: the Crease look (no behaviour changes)
+## Part 1: the Crease look and the name Atticus (no behaviour changes)
 
 All in `public/css/styles.css`, `public/js/app.js` and `public/index.html`. No API changes.
+
+**The rename, counted 2026-12-17:** "BarGain" is on 45 lines in 13 files outside `docs/`. 17 are text a
+visitor sees (`app.js` 11, `index.html` 6), 12 are README, `REVAMP.md`, file-header comments and a log
+line, 7 carry the address, 2 the GitHub repo name, 6 are hidden names (see Open), and 1 is the ordinary
+word "bargains" in the hero that step 1.4 deletes. Each step below changes the name in the code it
+rewrites. The address and repo lines wait for step 1.8. The tagline "The only bar that doesn't sell
+alcohol" retires with the old name; the 2016 title art stays in the README as history.
 
 **1.1 Tokens and type.** Replace `:root` in `styles.css` with the Crease palette (navy `#1A2748`, coral
 `#FF6B5C` / `#D4483A`, mint `#BFE6E0`, paper `#E9EEF2`, grey-blue `#55627F`, border `#C3CED6`). Fonts become
@@ -38,9 +50,11 @@ paper shadow. Permanent Marker and the round neon price stickers are retired.
 *Check:* coral buttons carry navy text, as in the mockup; confirm 4.5:1 contrast for every text and
 background pair.
 
-**1.2 Header, category bar, footer.** Logo with the folded diamond, search box with the location button
-inside it, coral Sell button with the folded corner, Messages, Log in. Category bar under it. Navy footer
-with "Meet in public. Pay when it is in your hands." The mobile menu keeps working.
+**1.2 Header, category bar, footer.** Logo: the folded diamond and the word "Atticus" (the mockup says
+"Crease"), in the header and the footer. Search box with the location button inside it, coral Sell button
+with the folded corner, Messages, Log in. Category bar under it. Navy footer with "Meet in public. Pay
+when it is in your hands." The mobile menu keeps working. The browser tab title in `app.js` becomes
+"Atticus".
 
 **1.3 Listing cards.** White card, folded top-right corner, square photo, bold price, heart, one-line
 title, then "6 min walk" when the distance is known (distance ÷ 80 m a minute; miles past 30 minutes). The
@@ -61,11 +75,27 @@ coral or yellow diamond pin, as in the hero. Category chips match the category b
 
 **1.6 The other pages.** Listing page, sell and edit forms, login and signup, account, messages, About,
 not-found, toast, dialogs, skeletons. The offer panel in a conversation becomes the receipt from the
-mockup (Space Mono, dashed rules, torn bottom edge).
+mockup (Space Mono, dashed rules, torn bottom edge). Every "BarGain" in these pages' text becomes
+"Atticus" (login, signup, About, the demo notes under a deal and a thread).
 
 **1.7 Finish.** New favicon and `og-image.jpg`, new README screenshots, rewrite the design section of
-`REVAMP.md` (the "one shadow, everything else flat" rule changes). Look at every page at phone, tablet and
-desktop widths, and under reduced motion.
+`REVAMP.md` (the "one shadow, everything else flat" rule changes). The name in `index.html` (title, Open
+Graph tags, the JSON-LD name, the no-JavaScript line), the README and `REVAMP.md` headings and the
+file-header comments becomes Atticus. Look at every page at phone, tablet and desktop widths, and under
+reduced motion. Then `git grep -i bargain` should show only the address, the repo name, the hidden names
+and the old mockups.
+
+**1.8 The outside names flip together.** Only when the new look is live, and only on Alex's say.
+- *Address.* Alex adds `atticus.alextong.me` to the Vercel project and sets `bargain.alextong.me` to
+  redirect to it. Then the 7 address lines change: `index.html` (canonical, `og:url`, `og:image`, JSON-LD
+  url), `sitemap.xml`, `robots.txt`, the README's live-demo line.
+- *GitHub repo.* Rename `alextongme/BarGain`; GitHub redirects the old links. Then the README badge and
+  clone lines, and the local remote.
+- *alextong.me (a different repo).* `src/lib/projects.ts` (title, live, wake, github),
+  `src/__tests__/work-card-wake.test.ts`, and the allowed-hosts line in `next.config.ts` (line 27 on
+  2026-12-17). Miss that last one and the card's wake-up call to `/api/warm` fails without an error.
+- Whether another product is called Atticus: one search on 2026-12-17 found no marketplace, and found two
+  legal-tech companies and a book-formatting tool.
 
 ## Part 2: marketplace features
 
@@ -149,5 +179,5 @@ from that visitor.
 
 ## After it ships
 
-The BarGain case study on alextong.me shows the old look in its screenshots and clip. That is a separate
-job in a different repo.
+The BarGain case study on alextong.me shows the old look and the old name in its screenshots and clip.
+Re-recording them is a separate job in a different repo; step 1.8 changes only the card's name and links.
