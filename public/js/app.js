@@ -33,20 +33,10 @@ function formatPrice(price) {
   return '$' + (Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(price));
 }
 
-// A price written in marker on a round neon sticker. The colour comes from the
-// seed (a listing id), so a listing keeps its sticker everywhere: 0 yellow,
-// 1 pink, 2 green, 3 blue. A number in place of a seed picks the colour.
-function priceSticker(price, seed, cls) {
-  var text = formatPrice(price);
-  var tone = seed;
-  if (typeof seed !== 'number') {
-    // Ids are made in sequence, so hash them: neighbouring cards then get mixed colours.
-    tone = 0;
-    String(seed || '').split('').forEach(function(c) { tone = (tone * 31 + c.charCodeAt(0)) % 9973; });
-    tone %= 4;
-  }
-  var len = text.length > 6 ? 'xl' : text.length > 4 ? 'long' : 'short';
-  return '<span class="sticker' + (cls ? ' ' + cls : '') + '" data-tone="' + tone + '" data-len="' + len + '">' + escapeHtml(text) + '</span>';
+// A price on a white paper tag with a folded corner. The outer span carries the
+// shadow: the clip-path that cuts the corner would cut off a shadow on the face.
+function priceTag(price, cls) {
+  return '<span class="price-tag' + (cls ? ' ' + cls : '') + '"><span class="price-tag-face folded">' + escapeHtml(formatPrice(price)) + '</span></span>';
 }
 
 function prefersReducedMotion() {
@@ -346,7 +336,7 @@ function listingCard(l) {
   var watching = l.favoriteUsers ? l.favoriteUsers.length : 0;
 
   return '<a href="#/listing/' + l._id + '" class="listing-card" data-id="' + l._id + '" data-cat="' + escapeHtml(l.category) + '">' +
-    '<div class="card-photo"><div class="card-media">' + imgHtml + '</div>' + priceSticker(l.price, l._id) + '</div>' +
+    '<div class="card-photo"><div class="card-media">' + imgHtml + '</div>' + priceTag(l.price) + '</div>' +
     '<div class="card-body">' +
       '<span class="card-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
       '<h3 class="card-title">' + escapeHtml(l.title) + '</h3>' +
@@ -424,14 +414,14 @@ function heroVisual() {
   function pill(price, left, top, active) {
     return '<span class="price-pill' + (active ? ' is-active' : '') + '" style="left:' + left + ';top:' + top + '">' + price + '</span>';
   }
-  function card(mod, src, cat, title, price, tone) {
+  function card(mod, src, cat, title, price) {
     return '<div class="hero-card hero-card--' + mod + '">' +
       '<img src="' + src + '" alt="" width="400" height="300">' +
       '<div class="hero-card-body">' +
         '<span class="hero-card-cat">' + cat + '</span>' +
         '<p class="hero-card-title">' + title + '</p>' +
       '</div>' +
-      priceSticker(price, tone, 'sticker-hero') +
+      priceTag(price, 'price-tag-hero') +
     '</div>';
   }
   return '<div class="hero-visual" aria-hidden="true">' +
@@ -445,9 +435,9 @@ function heroVisual() {
       pill('$35', '88%', '87%') +
       '<span class="hero-map-you" style="left:31%;top:62%"></span>' +
     '</div>' +
-    card('chair', '/images/listings/danish-armchairs-1.jpg', 'Home &amp; garden', 'Mid-Century Danish Modern Armchairs (Set of 2)', 320, 2) +
-    card('plush', '/images/listings/korilakkuma-plush-1.jpg', 'Other', 'Korilakkuma Plush Collectible', 28, 1) +
-    card('laptop', '/images/listings/macbook-1.jpg', 'Electronics', 'MacBook Pro 15&quot; — Like New, Box Included', 450, 0) +
+    card('chair', '/images/listings/danish-armchairs-1.jpg', 'Home &amp; garden', 'Mid-Century Danish Modern Armchairs (Set of 2)', 320) +
+    card('plush', '/images/listings/korilakkuma-plush-1.jpg', 'Other', 'Korilakkuma Plush Collectible', 28) +
+    card('laptop', '/images/listings/macbook-1.jpg', 'Electronics', 'MacBook Pro 15&quot; — Like New, Box Included', 450) +
   '</div>';
 }
 
@@ -487,7 +477,7 @@ function landingPage() {
           '<h1 class="hero-title">Buy &amp; sell<br>around you</h1>' +
           '<p class="hero-subtitle">The easiest way to find great deals in your neighborhood. Browse listings on a live map, connect with sellers, and score amazing bargains.</p>' +
           '<div class="hero-ctas">' +
-            '<a href="#/signup" class="btn btn-pink btn-lg">Get Started</a>' +
+            '<a href="#/signup" class="btn btn-coral btn-lg">Get Started</a>' +
             '<a href="#/login" class="btn btn-outline btn-lg">Log In</a>' +
           '</div>' +
           '<button class="btn demo-btn" id="heroDemo">or try a demo account</button>' +
@@ -558,7 +548,7 @@ function loginPage() {
             '<label class="form-label" for="loginPassword">Password</label>' +
             '<input class="form-input" id="loginPassword" name="password" type="password" placeholder="Enter your password" required>' +
           '</div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Log In</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Log In</button>' +
         '</form>' +
         '<button class="btn btn-outline btn-sm" id="loginDemo" style="width:100%;margin-top:0.75rem">Try Demo Account</button>' +
         '<p class="auth-footer">Don\'t have an account? <a href="#/signup">Sign up</a></p>' +
@@ -608,7 +598,7 @@ function signupPage() {
             '<input class="form-input" id="signupTel" name="tel" type="tel" placeholder="Your phone number" maxlength="30"></div>' +
           '<div class="form-group"><label class="form-label" for="signupPassword">Password</label>' +
             '<input class="form-input" id="signupPassword" name="password" type="password" placeholder="At least 8 characters" required minlength="8" maxlength="72"></div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Create Account</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Create Account</button>' +
         '</form>' +
         '<p class="auth-footer">Already have an account? <a href="#/login">Log in</a></p>' +
       '</div>' +
@@ -909,13 +899,13 @@ function listingDetailPage(params) {
         var sellerName = l.sellerName || l.username;
         var mine = state.user && state.user._id === l.sellerId;
         var contact = !state.user
-          ? '<a href="#/login" class="btn btn-pink btn-block">Log in to message or save</a>'
+          ? '<a href="#/login" class="btn btn-coral btn-block">Log in to message or save</a>'
           : mine
             ? '<p class="ask-own">This is your listing.</p><a href="#/edit/' + l._id + '" class="btn btn-outline btn-block">Edit listing</a>'
             : '<form class="ask-seller" id="askForm">' +
                 '<label class="form-label" for="askBody">Message ' + escapeHtml(firstName(sellerName)) + '</label>' +
                 '<textarea class="form-input form-textarea" id="askBody" name="body" rows="3" maxlength="1000" required>Hi! Is this still available?</textarea>' +
-                '<button class="btn btn-pink btn-block" type="submit">Send message</button>' +
+                '<button class="btn btn-coral btn-block" type="submit">Send message</button>' +
               '</form>' +
               '<button class="btn btn-outline btn-block" id="favBtn"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">' + HEART_PATH + '</svg> Save</button>';
 
@@ -926,7 +916,7 @@ function listingDetailPage(params) {
             '<aside class="buy-box" aria-label="Listing summary">' +
               '<span class="detail-category">' + escapeHtml(categoryLabel(l.category)) + '</span>' +
               '<h1 class="detail-title">' + escapeHtml(l.title) + '</h1>' +
-              priceSticker(l.price, l._id, 'sticker-lg detail-sticker') +
+              priceTag(l.price, 'price-tag-lg detail-price-tag') +
               contact +
               '<dl class="seller">' +
                 '<div><dt>Seller</dt><dd>' + escapeHtml(sellerName) + '</dd></div>' +
@@ -1073,7 +1063,7 @@ var sellPage = requireAuth(function() {
             '</label>' +
             '<div id="imagePreview" class="image-preview"></div>' +
           '</div>' +
-          '<button class="btn btn-pink" type="submit" style="width:100%">Publish Listing</button>' +
+          '<button class="btn btn-coral" type="submit" style="width:100%">Publish Listing</button>' +
         '</form>' +
       '</div></div></section>' +
     '</div>',
@@ -1184,7 +1174,7 @@ var editPage = requireAuth(function(params) {
             '<div class="form-group"><label class="form-label" for="editCategory">Category</label>' +
               '<select class="form-select" id="editCategory" name="category" required>' + categoryOptions(l.category) + '</select></div>' +
             '<div class="form-actions">' +
-              '<button class="btn btn-pink" type="submit" style="flex:1">Update Listing</button>' +
+              '<button class="btn btn-coral" type="submit" style="flex:1">Update Listing</button>' +
               '<a href="#/profile" class="btn btn-outline">Cancel</a>' +
             '</div>' +
           '</form>';
@@ -1232,7 +1222,7 @@ var profilePage = requireAuth(function() {
           '<div id="tabContent">' +
             '<div id="tab-listings" role="tabpanel" aria-labelledby="tabbtn-listings">' +
               (listings.length === 0
-                ? '<div class="empty"><p>You haven\'t listed anything yet.</p><a href="#/sell" class="btn btn-pink" style="margin-top:1rem">Create Listing</a></div>'
+                ? '<div class="empty"><p>You haven\'t listed anything yet.</p><a href="#/sell" class="btn btn-coral" style="margin-top:1rem">Create Listing</a></div>'
                 : listings.map(function(l) {
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
                       '<h3>' + escapeHtml(l.title) + '</h3>' +
@@ -1247,7 +1237,7 @@ var profilePage = requireAuth(function() {
             '</div>' +
             '<div id="tab-favorites" role="tabpanel" aria-labelledby="tabbtn-favorites" hidden>' +
               (favs.length === 0
-                ? '<div class="empty"><p>No favorites yet.</p><a href="#/browse" class="btn btn-pink" style="margin-top:1rem">Browse Listings</a></div>'
+                ? '<div class="empty"><p>No favorites yet.</p><a href="#/browse" class="btn btn-coral" style="margin-top:1rem">Browse Listings</a></div>'
                 : favs.map(function(f) {
                     var isObj = typeof f === 'object' && f;
                     return '<div class="profile-listing-card"><div class="profile-listing-info">' +
@@ -1377,7 +1367,7 @@ var messagesPage = requireAuth(function() {
       try {
         var list = await API.getConversations();
         box.innerHTML = '<h1>Messages</h1>' + (list.length === 0
-          ? '<div class="empty"><p>No messages yet. Find something you like and message the seller.</p><a href="#/browse" class="btn btn-pink" style="margin-top:1rem">Browse listings</a></div>'
+          ? '<div class="empty"><p>No messages yet. Find something you like and message the seller.</p><a href="#/browse" class="btn btn-coral" style="margin-top:1rem">Browse listings</a></div>'
           : '<ul class="inbox-list">' + list.map(function(c) {
               return '<li><a class="inbox-row' + (c.unread ? ' unread' : '') + '" href="#/messages/' + c._id + '">' +
                 convThumb(c.listingImage) +
@@ -1387,7 +1377,7 @@ var messagesPage = requireAuth(function() {
                   '<span class="inbox-listing">' + (c.role === 'buyer' ? 'Buying ' : 'Selling ') + escapeHtml(c.listingTitle) + '</span>' +
                   '<span class="inbox-preview">' + escapeHtml(messagePreview(c.last, c.otherName)) + '</span>' +
                 '</span>' +
-                (c.agreedPrice != null ? '<span class="inbox-agreed"><span class="visually-hidden">Agreed price </span>' + priceSticker(c.agreedPrice, 2, 'sticker-sm') + '</span>' : '') +
+                (c.agreedPrice != null ? '<span class="inbox-agreed"><span class="visually-hidden">Agreed price </span>' + priceTag(c.agreedPrice, 'price-tag-sm') + '</span>' : '') +
                 (c.unread ? '<span class="unread-dot"><span class="visually-hidden">New</span></span>' : '') +
               '</a></li>';
             }).join('') + '</ul>');
@@ -1442,11 +1432,11 @@ function messageHtml(m, t) {
     return '<li class="msg msg-offer' + side + ' is-' + escapeHtml(m.status) + '">' +
       '<div class="offer-card">' +
         '<p class="offer-who">' + (m.mine ? 'You offered' : escapeHtml(other) + ' offered') + '</p>' +
-        priceSticker(m.amount, m.mine ? 1 : 0) +
+        priceTag(m.amount) +
         '<p class="offer-status">' + escapeHtml(status) + '</p>' +
         (canAnswer
           ? '<div class="offer-actions">' +
-              '<button class="btn btn-pink btn-sm" data-accept="' + m._id + '">Accept ' + escapeHtml(formatPrice(m.amount)) + '</button>' +
+              '<button class="btn btn-coral btn-sm" data-accept="' + m._id + '">Accept ' + escapeHtml(formatPrice(m.amount)) + '</button>' +
               '<button class="btn btn-outline btn-sm" data-decline="' + m._id + '">Decline</button>' +
             '</div>'
           : '') +
@@ -1496,7 +1486,7 @@ function dealHtml(t) {
   }
   return '<section class="deal is-agreed" aria-labelledby="dealHead">' +
     '<h2 id="dealHead">Agreed price</h2>' +
-    priceSticker(t.agreedPrice, 2, 'sticker-lg deal-sticker') +
+    priceTag(t.agreedPrice, 'price-tag-lg deal-price-tag') +
     '<p class="deal-note">Set ' + escapeHtml(new Date(t.agreedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '. Neither of you can change it now.</p>' +
     payment +
     '<p class="deal-fine">BarGain is a demo: no payment is taken.</p>' +
@@ -1524,7 +1514,7 @@ function drawThread(t, typing) {
         '<form class="composer" id="composer">' +
           '<label class="visually-hidden" for="composerBody">Message ' + escapeHtml(t.otherName) + '</label>' +
           '<textarea class="form-input" id="composerBody" name="body" rows="1" maxlength="1000" placeholder="Write a message" required></textarea>' +
-          '<button class="btn btn-pink" type="submit">Send</button>' +
+          '<button class="btn btn-coral" type="submit">Send</button>' +
         '</form>' +
         '<p class="thread-fine">Everyone else on BarGain is a sample account, so they answer on their own.</p>' +
       '</section>' +
@@ -1638,7 +1628,7 @@ function aboutPage() {
             '<p>Connect directly with buyers and sellers. No middleman, no fees &mdash; just great deals in your community.</p>' +
           '</div>' +
         '</div>' +
-        '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-pink">Browse listings</a></p>' +
+        '<p style="text-align:center;margin-top:2.5rem"><a href="#/browse" class="btn btn-coral">Browse listings</a></p>' +
       '</div></section>' +
     '</div>'
   );
@@ -1650,7 +1640,7 @@ function notFoundPage() {
       '<section class="about-page"><div class="container">' +
         '<h1>Page not found</h1>' +
         '<p class="lead" style="margin-bottom:1.5rem">There is nothing at this address.</p>' +
-        '<p style="text-align:center"><a href="/#/browse" class="btn btn-pink">Browse listings</a></p>' +
+        '<p style="text-align:center"><a href="/#/browse" class="btn btn-coral">Browse listings</a></p>' +
       '</div></section>' +
     '</div>'
   );
