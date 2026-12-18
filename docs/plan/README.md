@@ -139,8 +139,9 @@ Graph tags, the JSON-LD name, the no-JavaScript line), the README and `REVAMP.md
 file-header comments becomes Atticus. Look at every page at phone, tablet and desktop widths, and under
 reduced motion. Then `git grep -i bargain` should show only the address, the repo name, the hidden names
 and the old mockups.
-*Done 2026-12-17, but for the README screenshots.* `atticus-icons-gen.py` writes the favicon (head on a
-white tile), the page for the 32 px and 180 px icons, and the share card (logo, headline, the origami
+*Done 2026-12-17, but for the README screenshots.* `atticus-icons-gen.py` writes the favicon (since
+2026-12-18 no background and the head filling the tile, at Alex's ask; the 180 px touch icon keeps its
+white tile because iOS fills transparency with black), the page for the 32 px and 180 px icons, and the share card (logo, headline, the origami
 map); its docstring has the render commands. `REVAMP.md`'s design section is rewritten for Crease. The
 README's two screenshots (and their captions, which still say BarGain) are retaken after Part 2, which
 changes what they would show. `git grep -i bargain` now shows only those two captions, history ("was
